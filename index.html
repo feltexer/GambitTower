@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100c0c">
+  <title>Башня гамбита — шахматы с Чипом</title>
+  <link rel="icon" href="assets/crest.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/raven.png" as="image">
+  <link rel="preload" href="assets/pieces.png" as="image">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/chess.js"></script>
+  <script defer src="content.js"></script>
+  <script defer src="bot.js"></script>
+  <script defer src="board.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2ZM12 6v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></symbol>
+      <symbol id="i-duel" viewBox="0 0 24 24"><path d="M3 2l4 1 12 13-3 3L3 6Zm11 18 6-6m-2 4 4 4M14.5 8 18 4l4-1-1 4-4 4M9 14l-4 4m5 2-6-6m3 3-5 5"/></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
+      <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13 0 6 6m-6 0 6-6"/></symbol>
+      <symbol id="i-hint" viewBox="0 0 24 24"><path d="M5 21h14l-2-3 1-9 1-1-4-3H9L5 8l1 1 1 9ZM6 9h12M7 18h10M10 5V3a2 2 0 1 1 4 0v2"/><path fill="currentColor" d="M11 16q-1-1 1-5 3 5 1 5Z"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 4-7 6 7 6v-4h5q6 0 7 8c2-9-2-13-8-13H9Z"/></symbol>
+      <symbol id="i-log" viewBox="0 0 24 24"><path d="M4 3h15a3 3 0 0 0-3 3v12a3 3 0 0 1-3 3H4a3 3 0 0 1 0-6V6a3 3 0 0 1 0-3ZM16 8h6V6a3 3 0 0 0-3-3M4 15h8q-2 4 1 6M7 7h6m-6 4h5"/></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 22V2m0 2c5-6 9 5 16 0l-2 5 2 5c-7 5-11-6-16 0"/></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 10h14v11H5zm3 0V7c0-6 8-6 8 0v3m-4 4v3"/></symbol>
+      <symbol id="i-done" viewBox="0 0 24 24"><path d="m3 12 6 6L21 5"/></symbol>
+    </defs>
+  </svg>
+
+  <main id="stage">
+    <div class="room" aria-hidden="true"><div id="painting"></div></div>
+    <div class="shadows" aria-hidden="true"></div>
+    <div id="dust" aria-hidden="true"></div>
+    <header>
+      <button id="tower" title="Открыть башню">
+        <img src="assets/crest.svg" alt="">
+        <span><strong>Башня гамбита</strong>
+          <span class="floor"><span id="floor"></span><svg><use href="#i-next"/></svg></span>
+        </span>
+      </button>
+      <nav aria-label="Режимы игры и звук">
+        <button id="lessons" class="metal"><svg><use href="#i-book"/></svg>Уроки</button>
+        <button id="duel" class="metal"><svg><use href="#i-duel"/></svg>Против бота</button>
+        <button id="volume" class="metal square" aria-label="Звук"><svg><use href="#i-sound"/></svg></button>
+      </nav>
+    </header>
+
+    <aside id="speech">
+      <div class="speaker"><h1 id="rival"></h1><span id="strength"></span></div>
+      <p id="quote" aria-live="polite"></p>
+      <p id="advice" aria-live="polite" hidden></p>
+    </aside>
+    <section id="exercise" hidden aria-label="Задание">
+      <div class="eyebrow" id="step"></div>
+      <progress id="mastery" aria-label="Решено задач в уроке" value="0" max="2"></progress>
+      <h2 id="lesson-title"></h2>
+      <p id="goal"></p>
+      <div id="feedback" aria-live="polite"></div>
+    </section>
+
+    <div id="board" aria-label="Шахматная доска, белые снизу" role="group">
+      <div id="surface"><div id="tiles"></div></div>
+      <div id="figures" aria-hidden="true"></div>
+    </div>
+
+    <aside class="player">
+      <div class="portrait"><img alt="Чихуахуа Чип в красном плаще" src="assets/chip.png"></div>
+      <div><strong>Чип</strong><small>Вы · Белые</small><div id="captures"></div></div>
+    </aside>
+    <div id="actions">
+      <button class="metal lit" id="hint" title="Подсказка (H)"><svg><use href="#i-hint"/></svg>Подсказка</button>
+      <div id="tools">
+        <button class="metal square" id="undo" aria-label="Отменить ход" title="Отменить ход (U)"><svg><use href="#i-undo"/></svg></button>
+        <button class="metal square" id="log" aria-label="Запись партии" title="Запись партии"><svg><use href="#i-log"/></svg></button>
+        <button class="metal square" id="resign" aria-label="Сдаться" title="Сдаться"><svg><use href="#i-flag"/></svg></button>
+      </div>
+      <button class="metal" id="return" hidden>К партии</button>
+      <button class="metal lit" id="advance" hidden>Дальше<svg><use href="#i-next"/></svg></button>
+    </div>
+    <div class="turn"><span class="rule"></span><span id="status" role="status"></span><span class="rule"></span></div>
+    <div id="notice" role="status" hidden></div>
+    <noscript>Для игры включите JavaScript в браузере.</noscript>
+  </main>
+  <dialog id="dialog" aria-labelledby="modal-heading">
+    <button class="close" title="Закрыть" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    <div id="modal"></div>
+  </dialog>
+</body>
+</html>
