@@ -2,7 +2,13 @@
 
 (() => {
   const { Chess } = window.ChessLib;
-  const { names, levels, rivals, lines, lessons } = window.towerContent;
+  const { rivals, lessons } = window.towerContent;
+  const locales = window.towerLocales;
+  const defaultLanguage = 'ru';
+  const supports = code => typeof code === 'string' && Object.hasOwn(locales, code);
+  let locale = locales[defaultLanguage];
+  const t = (key, values = {}) => locale.ui[key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
+  const lessonText = index => locale.lessons[index];
   const $ = id => document.getElementById(id);
   const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
   const roman = ['I', 'II', 'III'];
@@ -10,7 +16,7 @@
   const emptyMatch = () => ({ moves: [], resigned: false });
   const cleanStart = () => ({
     mode: 'tower', floor: 0, wins: 0, floors: rivals.map(emptyMatch),
-    free: { ...emptyMatch(), enemy: 0, level: 0 }, completed: [], sound: true
+    free: { ...emptyMatch(), enemy: 0, level: 0 }, completed: [], sound: true, language: defaultLanguage
   });
 
   function restore() {
@@ -23,16 +29,18 @@
           && Array.isArray(data.completed) && Array.isArray(data.floors)
           && data.floors.length === rivals.length && [...data.floors, data.free].every(m => Array.isArray(m.moves))) {
         data.completed = lessons.map((_, i) => i).filter(i => data.completed.includes(i));
+        data.language = supports(data.language) ? data.language : defaultLanguage;
         return data;
       }
     } catch { /* Start locally if the browser blocks storage or the save is unreadable. */ }
     return cleanStart();
   }
 
-  let noticeTimer;
+  let noticeTimer, noticeMessage;
   function notify(message) {
     clearTimeout(noticeTimer);
-    $('notice').textContent = message;
+    noticeMessage = message;
+    $('notice').textContent = t(noticeMessage);
     $('notice').hidden = false;
     noticeTimer = setTimeout(() => { $('notice').hidden = true; }, 3500);
   }
@@ -40,7 +48,7 @@
   function save() {
     try { localStorage.setItem(storageKey, JSON.stringify(state)); }
     catch {
-      if (!warned) notify('Браузер запретил сохранение. Прогресс доступен до закрытия страницы.');
+      if (!warned) notify('storageBlocked');
       warned = true;
     }
   }
@@ -49,12 +57,39 @@
   const free = () => state.mode === 'free';
   const match = () => free() ? state.free : state.floors[state.floor];
   const enemy = () => free() ? state.free.enemy : state.floor;
-  const rival = () => rivals[enemy()];
+  const rival = () => locale.rivals[enemy()];
+  const taunts = () => locale.lines[level()];
+  const floorName = index => t('floor', { floor: roman[index] });
   const level = () => free() ? state.free.level : state.floor;
-  const board = window.createBoard(select, names);
+  const board = window.createBoard(select);
   let game, played, selected, options, hint, result, lesson, pending;
   let thinkingHint = false;
+  let lastReply = 0;
   let audio;
+
+  function applyLanguage(code) {
+    state.language = code;
+    locale = locales[code];
+    document.documentElement.lang = code;
+    document.title = t('pageTitle');
+    $('language').value = code;
+
+    for (const element of document.querySelectorAll('[data-text]')) {
+      element.textContent = t(element.dataset.text);
+    }
+    for (const element of document.querySelectorAll('[data-label]')) {
+      element.setAttribute('aria-label', t(element.dataset.label));
+    }
+    $('tower').title = t('openTower');
+    $('chip-portrait').alt = t('chipPortrait');
+    $('hint').title = t('hint') + ' (H)';
+    $('undo').title = t('undo') + ' (U)';
+    $('log').title = t('log');
+    $('resign').title = t('resign');
+    $('close').title = t('close');
+    if (!$('notice').hidden && noticeMessage) $('notice').textContent = t(noticeMessage);
+    volume();
+  }
 
   function sound(kind) {
     if (!state.sound || !window.AudioContext) return;
@@ -80,7 +115,9 @@
   }
 
   function volume() {
-    $('volume').title = state.sound ? 'Выключить звук' : 'Включить звук';
+    const label = t(state.sound ? 'mute' : 'unmute');
+    $('volume').title = label;
+    $('volume').setAttribute('aria-label', label);
     $('volume').setAttribute('aria-pressed', String(state.sound));
     $('volume').innerHTML = icon(state.sound ? 'sound' : 'mute');
   }
@@ -113,35 +150,32 @@
       Object.assign(match(), emptyMatch());
       game = new Chess();
       played = [];
-      notify('Не удалось прочитать запись этой партии. Начинаем её заново.');
+      notify('invalidSave');
     }
-    $('painting').style.backgroundImage = 'url("assets/' + rival().art + '.png")';
-    $('floor').textContent = free() ? 'Свободная партия' : 'Этаж ' + roman[state.floor] + ' из III';
-    $('strength').textContent = levels[level()];
-    $('quote').textContent = rival().intro[level()];
+    $('painting').style.backgroundImage = 'url("assets/' + rivals[enemy()] + '.png")';
+    lastReply = 0;
     afterMove();
   }
 
   function outcome() {
-    if (match().resigned) return { win: false, title: 'Вы сдались', cause: lines[level()].win };
+    if (match().resigned) return { win: false, title: 'resigned', cause: 'botWin' };
     if (game.isCheckmate()) {
       const win = game.turn() === 'b';
-      return { win, title: win ? 'Победа!' : 'Поражение', cause: win ? rival().defeat : lines[level()].win };
+      return { win, title: win ? 'victory' : 'defeat', cause: win ? 'rivalDefeat' : 'botWin' };
     }
     let cause;
-    if (game.isStalemate()) cause = 'Пат. Королю не объявлен шах, но его стороне нечем ходить.';
-    else if (game.isThreefoldRepetition()) cause = 'Позиция повторилась три раза.';
-    else if (game.isDrawByFiftyMoves()) cause = 'Пятьдесят ходов без взятий и движения пешек.';
-    else if (game.isInsufficientMaterial()) cause = 'На доске недостаточно фигур для мата.';
-    return cause ? { win: false, title: 'Ничья', cause } : null;
+    if (game.isStalemate()) cause = 'stalemate';
+    else if (game.isThreefoldRepetition()) cause = 'repetition';
+    else if (game.isDrawByFiftyMoves()) cause = 'fiftyMoves';
+    else if (game.isInsufficientMaterial()) cause = 'insufficientMaterial';
+    return cause ? { win: false, title: 'draw', cause } : null;
   }
 
   function afterMove(animate) {
     result = outcome();
     if (result?.win && !free()) state.wins = Math.max(state.wins, state.floor + 1);
     save();
-    if (result) $('quote').textContent = result.cause;
-    else if (game.turn() === 'w' && played.length) speak();
+    if (!result && game.turn() === 'w') lastReply = played.length;
     render(animate);
     if (result) {
       if (result.win && animate) sound('success');
@@ -149,32 +183,40 @@
     } else startOpponent();
   }
 
-  function speak() {
-    const last = played.at(-1), previous = played.at(-2);
-    const kind = game.isCheck() ? 'check' : last.captured ? 'take' : previous?.captured ? 'loss' : 'quiet';
-    const phrases = lines[level()][kind];
-    $('quote').textContent = phrases[(played.length / 2 - 1) % phrases.length];
+  function resultMessage() {
+    if (result.cause === 'botWin') return taunts().win;
+    if (result.cause === 'rivalDefeat') return rival().defeat;
+    return t(result.cause);
+  }
+
+  function opponentLine() {
+    if (result) return resultMessage();
+    if (!lastReply) return rival().intro[level()];
+    const last = played[lastReply - 1], previous = played[lastReply - 2];
+    const kind = last.san.endsWith('+') ? 'check' : last.captured ? 'take' : previous?.captured ? 'loss' : 'quiet';
+    const phrases = taunts()[kind];
+    return phrases[(lastReply / 2 - 1) % phrases.length];
   }
 
   function status() {
-    if (lesson) return lesson.solved ? 'Верно!' : 'Ваш ход';
-    if (result) return result.title;
-    if (game.turn() === 'b') return game.isCheck() ? 'Шах сопернику' : 'Ход соперника…';
-    if (thinkingHint) return 'Ищем ход…';
-    if (hint) return names[hint.piece] + '  ' + hint.from + ' → ' + hint.to;
-    return game.isCheck() ? 'Шах! Ваш ход' : 'Ваш ход';
+    if (lesson) return t(lesson.solved ? 'correct' : 'yourTurn');
+    if (result) return t(result.title);
+    if (game.turn() === 'b') return t(game.isCheck() ? 'theirCheck' : 'theirTurn');
+    if (thinkingHint) return t('searching');
+    if (hint) return locale.names[hint.piece] + '  ' + hint.from + ' → ' + hint.to;
+    return t(game.isCheck() ? 'yourCheck' : 'yourTurn');
   }
 
   function explainHint(move) {
-    if (move.san.endsWith('#')) return 'Этот ход ставит мат. У чёрных не останется защиты от шаха.';
-    if (move.promotion) return 'Доведите пешку до края доски. Выберите фигуру «' + names[move.promotion] + '».';
-    if (move.isCastle()) return 'Сделайте рокировку. Король уйдёт с центральной линии, а ладья окажется ближе к центру.';
-    if (game.isCheck()) return move.captured ? 'Заберите атакующую фигуру и спасите короля.' : 'Этот ход выводит короля из-под шаха.';
-    if (move.san.endsWith('+')) return 'Объявите шах. Сопернику придётся сначала спасти короля.';
-    if (move.captured) return 'Можно взять фигуру «' + names[move.captured] + '». Посмотрите, кто сможет ответить взятием.';
-    if (played.length < 14 && move.piece === 'p' && ['d4', 'e4'].includes(move.to)) return 'Займите центр пешкой. С этой клетки она контролирует две диагонали впереди.';
-    if (played.length < 14 && ['b', 'n'].includes(move.piece) && move.from[1] === '1') return 'Выведите лёгкую фигуру с первого ряда. Посмотрите, какие поля она начнёт атаковать.';
-    return 'Попробуйте этот ход. Перед тем как пойти, посмотрите, какие поля контролируют чёрные.';
+    if (move.san.endsWith('#')) return t('hintMate');
+    if (move.promotion) return t('hintPromotion', { piece: locale.names[move.promotion] });
+    if (move.isCastle()) return t('hintCastle');
+    if (game.isCheck()) return t(move.captured ? 'hintAnswerCapture' : 'hintEscape');
+    if (move.san.endsWith('+')) return t('hintCheck');
+    if (move.captured) return t('hintCapture', { piece: locale.names[move.captured] });
+    if (played.length < 14 && move.piece === 'p' && ['d4', 'e4'].includes(move.to)) return t('hintCenter');
+    if (played.length < 14 && ['b', 'n'].includes(move.piece) && move.from[1] === '1') return t('hintDevelop');
+    return t('hintGeneral');
   }
 
   function render(animate) {
@@ -182,12 +224,22 @@
     $('stage').classList.toggle('learning', learning);
     $('exercise').hidden = !learning;
     if (learning) {
+      const taskCount = lessons[lesson.index].puzzles.length;
+      const number = lesson.step + 1;
+      $('step').textContent = t('lesson', { number: lesson.index + 1 }) + ' · ' + t('puzzleNumber', { number, total: taskCount });
+      $('lesson-title').textContent = lessonText(lesson.index).title;
+      $('goal').textContent = lessonText(lesson.index).puzzles[lesson.step][0];
       $('goal').hidden = lesson.solved;
+      renderFeedback();
       $('mastery').max = lessons[lesson.index].puzzles.length;
       $('mastery').value = lesson.step + Number(lesson.solved);
     }
     const tip = !learning && !!hint;
-    $('rival').textContent = tip ? 'Подсказка' : rival().name;
+    $('floor').textContent = free() ? t('freeMatch') : t('floorOf', { floor: roman[state.floor], total: roman.at(-1) });
+    $('rival').textContent = tip ? t('hint') : rival().name;
+    $('strength').textContent = locale.levels[level()];
+    const quote = learning ? '' : opponentLine();
+    if ($('quote').textContent !== quote) $('quote').textContent = quote;
     $('strength').hidden = tip;
     $('quote').hidden = tip;
     $('advice').hidden = !tip;
@@ -200,7 +252,7 @@
     $('undo').disabled = !played.length || !!result;
     $('resign').disabled = !!result;
     $('advance').hidden = !lesson?.solved && !result;
-    $('advance').innerHTML = (result ? 'Итог партии' : 'Дальше') + icon('next');
+    $('advance').innerHTML = t(result ? 'result' : 'next') + icon('next');
     $('status').textContent = status();
     $('status').classList.toggle('alert', game.isCheck() && !result && !lesson?.solved);
     $('captures').replaceChildren();
@@ -208,11 +260,11 @@
       for (const move of played.filter(m => m.color === 'w' && m.captured)) {
         const image = document.createElement('i');
         image.className = 'sprite b' + move.captured;
-        image.title = names[move.captured];
+        image.title = locale.names[move.captured];
         $('captures').append(image);
       }
     }
-    board.render(game, { selected, options, last: played.at(-1), hint, animate,
+    board.render(game, { selected, options, last: played.at(-1), hint, animate, names: locale.names, t,
       target: lesson && !lesson.solved && lesson.index === 0 ? puzzle()[1].slice(2, 4) : null });
   }
 
@@ -223,7 +275,7 @@
       const correct = lessons[lesson.index].mate ? game.isCheckmate() : actual.lan === puzzle()[1];
       if (!correct) {
         game.undo();
-        feedback('Допустимый ход, но цель задания другая. Попробуйте ещё раз.', false);
+        lesson.feedback = 'tryAgain';
         render();
         return;
       }
@@ -233,7 +285,6 @@
         save();
       }
       played.push(actual);
-      feedback('Верно! ' + puzzle()[3], true);
       sound('success');
       render(actual);
       return;
@@ -261,8 +312,8 @@
         if (hint?.from !== sq) hint = null;
         choose(sq);
         if (!options.length) {
-          const message = game.isCheck() ? 'Шах! Выберите фигуру, которая может защитить короля.' : 'У этой фигуры пока нет доступных ходов.';
-          if (lesson) feedback(message, false);
+          const message = game.isCheck() ? 'defendKing' : 'noMoves';
+          if (lesson) lesson.feedback = message;
           else notify(message);
         }
       }
@@ -270,9 +321,9 @@
       const move = options.find(m => m.to === sq);
       if (move?.promotion) return promote(move);
       if (move) return play(move);
-      if (lesson) feedback(selected ? 'Так ходить нельзя. Выберите одну из отмеченных клеток.' : 'Сначала выберите белую фигуру.', false);
-      else if (!selected) notify('Вы играете белыми. Выберите фигуру, чтобы увидеть её ходы.');
-      else if (!options.length) notify('Эта фигура сейчас не может ходить.');
+      if (lesson) lesson.feedback = selected ? 'illegal' : 'chooseWhite';
+      else if (!selected) notify('chooseToSee');
+      else if (!options.length) notify('noMoves');
     }
     render();
   }
@@ -286,7 +337,7 @@
       played.pop();
       match().moves.pop();
     } while (game.turn() === 'b' && played.length);
-    $('quote').textContent = rival().intro[level()];
+    lastReply = 0;
     save();
     render();
   }
@@ -308,7 +359,7 @@
     } catch {
       if (!request.signal.aborted) {
         move = game.moves({ verbose: true })[0];
-        notify('Поиск прерван. Выбран доступный ход.');
+        notify('searchInterrupted');
       }
     }
     if (request.signal.aborted) return;
@@ -324,7 +375,7 @@
   function showHint(move) {
     choose(move.from);
     hint = options.find(m => m.to === move.to && m.promotion === move.promotion);
-    if (lesson) feedback(move.from + ' → ' + move.to + (move.promotion ? ' · ' + names[move.promotion] : ''), true);
+    if (lesson) lesson.feedback = hint ? 'hint' : null;
     render();
   }
   function suggest() {
@@ -361,9 +412,9 @@
     return button;
   }
   function promote(move) {
-    modal('Превращение', '<p>Кем станет пешка?</p><div id="promotions"></div>');
+    modal(t('promotion'), '<p>' + t('choosePromotion') + '</p><div id="promotions"></div>');
     for (const type of ['q', 'r', 'b', 'n']) {
-      const button = action(names[type], () => {
+      const button = action(locale.names[type], () => {
         dismiss();
         play({ from: move.from, to: move.to, promotion: type });
       }, 'choice');
@@ -373,15 +424,14 @@
   }
 
   function showTower() {
-    modal('Башня гамбита',
-      '<p>Помогите Чипу добраться до короны. Победите стража каждого этажа, чтобы пройти выше.</p>' +
-      '<div class="eyebrow">Победы в башне · ' + state.wins + ' / 3</div>', 'map');
-    rivals.forEach((opponent, i) => {
+    modal(t('title'), '<p>' + t('towerIntro') + '</p>' +
+      '<div class="eyebrow">' + t('towerWins', { wins: state.wins, total: rivals.length }) + '</div>', 'map');
+    locale.rivals.forEach((opponent, i) => {
       const locked = i > state.wins;
       const won = i < state.wins;
       const stored = state.floors[i];
-      const info = locked ? 'Закрыто' : won ? 'Пройдено' : stored.resigned ? 'Итог партии'
-        : stored.moves.length ? 'Продолжить' : levels[i];
+      const info = locked ? t('locked') : won ? t('cleared') : stored.resigned ? t('result')
+        : stored.moves.length ? t('resume') : locale.levels[i];
       const button = action('', () => {
         if (locked) return;
         state.floor = i;
@@ -392,30 +442,29 @@
       button.innerHTML = '<b>' + roman[i] + '</b><span>' + opponent.name + '<small>' + opponent.hall +
         ' · ' + info + '</small></span>' + icon(locked ? 'lock' : won ? 'done' : 'next');
     });
-    action('Открыть уроки', showLessons, 'link');
+    action(t('openLessons'), showLessons, 'link');
   }
 
   function showDuel() {
     let pick = free() || state.free.moves.length ? state.free.enemy : enemy();
     let difficulty = free() || state.free.moves.length ? state.free.level : level();
-    modal('Против бота',
-      '<p>В свободной партии можно сразиться с любым стражем. Этажи открываются только в башне.</p>' +
-      '<div class="eyebrow">Соперник</div><div class="picks" id="enemies"></div>' +
-      '<div class="eyebrow">Сложность</div><div class="picks" id="levels"></div><p id="sample"></p>', 'duel');
+    modal(t('vsBot'), '<p>' + t('duelIntro') + '</p>' +
+      '<div class="eyebrow">' + t('opponent') + '</div><div class="picks" id="enemies"></div>' +
+      '<div class="eyebrow">' + t('difficulty') + '</div><div class="picks" id="levels"></div><p id="sample"></p>', 'duel');
     function refresh() {
       for (const [id, index] of [['enemies', pick], ['levels', difficulty]]) {
         Array.from($(id).children).forEach((item, i) => item.setAttribute('aria-pressed', String(i === index)));
       }
-      $('sample').textContent = '«' + rivals[pick].intro[difficulty] + '»';
+      $('sample').textContent = t('quote', { line: locale.rivals[pick].intro[difficulty] });
     }
-    rivals.forEach((opponent, i) => {
+    locale.rivals.forEach((opponent, i) => {
       const option = action(opponent.name, () => { pick = i; refresh(); }, 'choice');
       const art = document.createElement('i');
-      art.style.backgroundImage = 'url("assets/' + opponent.art + '.png")';
+      art.style.backgroundImage = 'url("assets/' + rivals[i] + '.png")';
       option.prepend(art);
       $('enemies').append(option);
     });
-    levels.forEach((name, i) => {
+    locale.levels.forEach((name, i) => {
       $('levels').append(action(name, () => { difficulty = i; refresh(); }, 'choice'));
     });
     refresh();
@@ -426,47 +475,47 @@
     }
     const saved = state.free;
     const ongoing = saved.moves.length && !saved.resigned && !(free() && result);
-    action('Начать партию', () => {
+    action(t('startMatch'), () => {
       if (!ongoing) return start();
-      modal('Новая партия', '<p>Текущая свободная партия будет заменена. Подъём по башне сохранится.</p>');
-      action('Начать заново', start);
-      action('Назад', showDuel, 'link');
+      modal(t('newMatch'), '<p>' + t('replaceMatch') + '</p>');
+      action(t('startOver'), start);
+      action(t('back'), showDuel, 'link');
     });
     if (ongoing) {
-      action('Продолжить · ' + rivals[saved.enemy].name + ' · ' + levels[saved.level], () => {
+      action(t('resume') + ' · ' + locale.rivals[saved.enemy].name + ' · ' + locale.levels[saved.level], () => {
         state.mode = 'free';
         loadMatch();
       }, 'link');
     }
-    if (free()) action('Вернуться в башню', () => { state.mode = 'tower'; loadMatch(); }, 'link');
+    if (free()) action(t('returnTower'), () => { state.mode = 'tower'; loadMatch(); }, 'link');
   }
 
   function showResult() {
     const summit = !free() && result.win && state.floor === rivals.length - 1;
     const next = !free() && result.win && !summit;
-    const title = summit ? 'Башня покорена!' : result.title;
-    let message = result.cause;
-    if (summit) message += ' Маленький чихуахуа добрался до вершины башни.';
-    if (next) message += ' Открыт следующий этаж — ' + rivals[state.floor + 1].hall + '.';
+    const title = t(summit ? 'summit' : result.title);
+    let message = resultMessage();
+    if (summit) message += ' ' + t('summitMessage');
+    if (next) message += ' ' + t('unlockedFloor', { hall: locale.rivals[state.floor + 1].hall });
     modal(title, '<p>' + message + '</p>', summit ? 'map finale' : '');
-    if (next) action('Подняться на этаж ' + roman[state.floor + 1], () => { state.floor++; loadMatch(); });
-    if (summit) action('Карта башни', showTower);
-    action('Реванш', () => {
+    if (next) action(t('climb', { floor: roman[state.floor + 1] }), () => { state.floor++; loadMatch(); });
+    if (summit) action(t('towerMap'), showTower);
+    action(t('rematch'), () => {
       Object.assign(match(), emptyMatch());
       loadMatch();
     }, next || summit ? 'link' : 'metal lit');
-    action('Посмотреть доску', dismiss, 'link');
-    if (free()) action('Выбрать соперника', showDuel, 'link');
+    action(t('viewBoard'), dismiss, 'link');
+    if (free()) action(t('chooseOpponent'), showDuel, 'link');
   }
 
   function history() {
-    modal('Запись партии', '<p>' + (free() ? 'Свободная партия' : 'Этаж ' + roman[state.floor]) +
-      ' · Чип и ' + rival().name + '</p>');
+    modal(t('log'), '<p>' + (free() ? t('freeMatch') : floorName(state.floor)) +
+      ' · ' + t('versus', { rival: rival().name }) + '</p>');
     if (!played.length) {
-      $('modal').insertAdjacentHTML('beforeend', '<p>Сделайте первый ход за белых.</p>');
+      $('modal').insertAdjacentHTML('beforeend', '<p>' + t('firstMove') + '</p>');
     } else {
       const table = document.createElement('table');
-      table.innerHTML = '<thead><tr><th>№</th><th>Белые</th><th>Чёрные</th></tr></thead>';
+      table.innerHTML = '<thead><tr><th>' + t('moveNumber') + '</th><th>' + t('white') + '</th><th>' + t('black') + '</th></tr></thead>';
       const body = table.createTBody();
       for (let i = 0; i < played.length; i += 2) {
         const row = body.insertRow();
@@ -475,40 +524,50 @@
         }
       }
       $('modal').append(table);
-      $('modal').insertAdjacentHTML('beforeend', '<p class="notation">K — король · Q — ферзь · R — ладья<br>B — слон · N — конь · × — взятие<br>+ — шах · # — мат · O-O — рокировка</p>');
+      const notation = document.createElement('p');
+      notation.className = 'notation';
+      notation.textContent = t('notation');
+      $('modal').append(notation);
     }
-    action('К доске', dismiss);
+    action(t('backToBoard'), dismiss);
   }
 
   function showLessons() {
-    modal('Уроки шахмат', '<p>Пройдено ' + state.completed.length + ' из ' + lessons.length +
-      ' · По две задачи на урок. Ваша партия сохранится.</p><div id="curriculum"></div>', 'school');
+    const progress = t('courseProgress', { done: state.completed.length, total: lessons.length });
+    modal(t('chessLessons'), '<p>' + progress + '</p><div id="curriculum"></div>', 'school');
     lessons.forEach((item, i) => {
       const done = state.completed.includes(i);
       const button = action('', () => startLesson(i, 0), 'choice row');
-      button.innerHTML = '<i class="sprite w' + item.icon + '"></i><span><small>Урок ' + (i + 1) +
-        (done ? ' · Пройден' : '') + '</small>' + item.title + '</span>' + icon(done ? 'done' : 'next');
+      const label = t('lesson', { number: i + 1 }) + (done ? ' · ' + t('lessonSolved') : '');
+      button.innerHTML = '<i class="sprite w' + item.icon + '"></i><span><small>' + label +
+        '</small>' + lessonText(i).title + '</span>' + icon(done ? 'done' : 'next');
       $('curriculum').append(button);
     });
-    if (lesson) action('К партии', loadMatch, 'link');
+    if (lesson) action(t('backToMatch'), loadMatch, 'link');
   }
   function puzzle() { return lessons[lesson.index].puzzles[lesson.step]; }
-  function feedback(text, ok) {
-    $('feedback').textContent = text;
-    $('feedback').classList.toggle('error', !ok);
+  function renderFeedback() {
+    const key = lesson.feedback;
+    const hintNote = key === 'hint';
+    let message = '';
+    if (lesson.solved) {
+      message = t('correct') + ' ' + lessonText(lesson.index).puzzles[lesson.step][1];
+    } else if (hintNote && hint) {
+      message = hint.from + ' → ' + hint.to + (hint.promotion ? ' · ' + locale.names[hint.promotion] : '');
+    } else if (key && !hintNote) {
+      message = t(key);
+    }
+    $('feedback').textContent = message;
+    $('feedback').classList.toggle('error', !!key && !hintNote && !lesson.solved);
   }
   function startLesson(index, step) {
     cancelSearch();
     $('dialog').close();
     clearSelection();
-    lesson = { index, step, solved: false };
+    lesson = { index, step, solved: false, feedback: null };
     result = null;
     played = [];
     game = new Chess(puzzle()[0]);
-    $('step').textContent = 'Урок ' + (index + 1) + ' · Задача ' + (step + 1) + ' из ' + lessons[index].puzzles.length;
-    $('lesson-title').textContent = lessons[index].title;
-    $('goal').textContent = puzzle()[2];
-    feedback('', true);
     render();
   }
 
@@ -518,17 +577,16 @@
     if (step + 1 < lessons[index].puzzles.length) return startLesson(index, step + 1);
     const remaining = lessons.findIndex((_, i) => !state.completed.includes(i));
     const next = index + 1 < lessons.length ? index + 1 : remaining;
-    modal('Урок пройден', '<p>' + lessons[index].title + ' · 2 из 2</p><p>' +
-      (remaining < 0 ? 'Вы решили все задачи. Чип готов к восхождению!' :
-        'Уроков пройдено ' + state.completed.length + ' из ' + lessons.length + '.') + '</p>');
-    if (next >= 0 && remaining >= 0) action('Далее · ' + lessons[next].title, () => startLesson(next, 0));
-    action('К партии', loadMatch, remaining < 0 ? 'metal lit' : 'link');
-    action('Все уроки', showLessons, 'link');
+    const summary = remaining < 0 ? t('allSolved') : t('lessonsDone', { done: state.completed.length, total: lessons.length });
+    modal(t('lessonComplete'), '<p>' + lessonText(index).title + '</p><p>' + summary + '</p>');
+    if (next >= 0 && remaining >= 0) action(t('next') + ' · ' + lessonText(next).title, () => startLesson(next, 0));
+    action(t('backToMatch'), loadMatch, remaining < 0 ? 'metal lit' : 'link');
+    action(t('allLessons'), showLessons, 'link');
   };
   $('resign').onclick = () => {
-    modal('Сдаться?', '<p>Партия закончится поражением. Открытые этажи и пройденные уроки сохранятся.</p>');
-    action('Продолжить игру', dismiss);
-    action('Сдаться', () => {
+    modal(t('confirmResign'), '<p>' + t('resignDetails') + '</p>');
+    action(t('keepPlaying'), dismiss);
+    action(t('resign'), () => {
       match().resigned = true;
       clearSelection();
       afterMove();
@@ -547,7 +605,14 @@
     save();
     sound('move');
   };
-  $('dialog').querySelector('.close').onclick = dismiss;
+  $('language').addEventListener('change', event => {
+    const code = event.target.value;
+    if (!supports(code)) return;
+    applyLanguage(code);
+    save();
+    render();
+  });
+  $('close').onclick = dismiss;
   $('dialog').addEventListener('cancel', e => { e.preventDefault(); dismiss(); });
   $('dialog').addEventListener('click', e => {
     if (e.target !== $('dialog')) return;
@@ -555,7 +620,7 @@
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) dismiss();
   });
   document.addEventListener('keydown', e => {
-    if ($('dialog').open || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if ($('dialog').open || e.target === $('language') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.code === 'KeyH') suggest();
     if (e.code === 'KeyU') undo();
     if (e.key === 'Escape') { cancelSearch(); clearSelection(); render(); startOpponent(); }
@@ -568,6 +633,6 @@
     particle.style.animationDuration = 5 + Math.random() * 9 + 's';
     $('dust').append(particle);
   }
-  volume();
+  applyLanguage(state.language);
   loadMatch();
 })();

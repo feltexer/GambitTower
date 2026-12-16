@@ -1,7 +1,7 @@
 'use strict';
 
 // The grid is a single projected plane. The upright pieces share its hit targets.
-window.createBoard = function createBoard(onSquare, names) {
+window.createBoard = function createBoard(onSquare) {
   const box = document.getElementById('board');
   const plane = document.getElementById('surface');
   const grid = document.getElementById('tiles');
@@ -70,7 +70,7 @@ window.createBoard = function createBoard(onSquare, names) {
     node.style.zIndex = 9 - Number(sq[1]);
   }
 
-  function render(game, { selected, options, last, hint, target, animate }) {
+  function render(game, { selected, options, last, hint, target, animate, names, t }) {
     cancelDrag();
     const checked = game.isCheck() ? game.turn() : null;
     const origin = animate && figures.get(animate.from)?.getBoundingClientRect();
@@ -87,8 +87,8 @@ window.createBoard = function createBoard(onSquare, names) {
       cell.classList.toggle('target', isTarget);
       cell.classList.toggle('source', sq === hint?.from);
       cell.setAttribute('aria-pressed', String(sq === selected));
-      const desc = man ? names[man.type] + (man.color === 'w' ? ', белые' : ', чёрные') : 'пусто';
-      cell.setAttribute('aria-label', [sq, desc, legal && 'доступный ход', isTarget && 'цель', check && 'шах']
+      const desc = man ? names[man.type] + ', ' + t(man.color === 'w' ? 'white' : 'black') : t('empty');
+      cell.setAttribute('aria-label', [sq, desc, legal && t('legal'), isTarget && t('target'), check && t('check')]
         .filter(Boolean).join(', '));
 
       let node = figures.get(sq);

@@ -35,7 +35,7 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 button:disabled { cursor: default }
-button:focus-visible { outline: 2px solid #ffe6a1; outline-offset: 4px }
+button:focus-visible, select:focus-visible { outline: 2px solid #ffe6a1; outline-offset: 4px }
 svg {
   width: 1.24em;
   height: 1.24em;
@@ -113,7 +113,7 @@ header {
   align-items: flex-start;
   pointer-events: none;
 }
-header button { pointer-events: auto }
+header button, header select { pointer-events: auto }
 #tower { display: flex; gap: .83em; text-align: left; text-shadow: var(--shadow) }
 #tower img {
   height: clamp(86px, 12.6vh, 154px);
@@ -141,6 +141,12 @@ header button { pointer-events: auto }
 .floor svg { width: .95em; height: .95em }
 nav, #tools { display: flex; gap: .55em }
 nav { margin-top: clamp(15px, 3.65vh, 58px) }
+#language {
+  display: block;
+  padding-inline: .62em .44em;
+  cursor: pointer;
+}
+#language option { color: var(--ivory); background: #191210 }
 .metal {
   position: relative;
   display: inline-flex;
@@ -596,7 +602,7 @@ dialog[open] { animation: reveal .19s ease-out }
 table { width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums }
 td, th { padding: .23em; border-bottom: 1px solid #facc8030 }
 td:first-child, th { color: var(--gold) }
-.notation { font-size: .86em; margin-top: 1.2em }
+.notation { font-size: .86em; margin-top: 1.2em; white-space: pre-line }
 
 /* Keep the board large, with tools below it for narrow screens. */
 @media (min-aspect-ratio: 2/1) {
@@ -721,6 +727,14 @@ td:first-child, th { color: var(--gold) }
   .choice { padding: .55em .25em }
   #enemies button, #levels button { font-size: .88em }
   #promotions .choice { font-size: .8em }
+}
+@media (max-width: 560px) {
+  header nav {
+    position: absolute;
+    top: clamp(50px, 15vw, 66px);
+    right: 0;
+    margin-top: 0;
+  }
 }
 @media (max-width: 390px) {
   #tower img { height: 42px }
