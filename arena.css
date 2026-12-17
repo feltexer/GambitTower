@@ -349,10 +349,14 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
     --painting-height: calc(var(--room-width) / 2);
     --hall-panorama-top: 0px;
     --tavern-board-width: min(90vw, max(45dvh, 244px), 580px);
+    --tavern-speech-size: clamp(14px, 1.94dvh, 20px);
+    /* Reserve the height of the speaker and three lines of dialogue. */
+    --tavern-speech-height: calc(7.1 * var(--tavern-speech-size) + 8px);
     height: auto;
     min-height: 100dvh;
     grid-template:
-      auto calc(var(--painting-height) * .65) auto minmax(min-content, 1fr) auto auto
+      auto calc(var(--painting-height) * .65)
+      minmax(var(--tavern-speech-height), auto) minmax(min-content, 1fr) auto auto
       / minmax(0, 1fr) auto;
   }
   .friend-match :is(header, #speech, #board, .turn) { grid-column: 1 / -1 }
@@ -366,7 +370,7 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
     width: min(calc(100% - 2 * var(--side)), 480px);
     margin: 6px 0 0;
     padding: .6em .9em;
-    font-size: clamp(14px, 1.94dvh, 20px);
+    font-size: var(--tavern-speech-size);
     text-align: center;
     background: linear-gradient(115deg, #241713f5, #1d110def);
   }

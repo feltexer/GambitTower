@@ -54,14 +54,13 @@
       return fade;
     });
 
-    return (ctx, image, angle, x = 0, y = 0, detail) => {
+    return (ctx, image, angle, x = 0, y = 0) => {
       ink.clearRect(0, 0, width, height);
       ink.save();
       ink.translate(pivotX - left + x, pivotY - top + y);
       ink.rotate(angle);
       ink.translate(-pivotX, -pivotY);
       ink.drawImage(image, 0, 0);
-      detail?.(ink);
       ink.restore();
       ink.globalCompositeOperation = 'destination-in';
       for (const mask of masks) {
@@ -284,11 +283,14 @@
     if (!ctx) return { show() {}, react() {} };
 
     const flowMargin = 18;
-    const flames = flowingPatch(145, 198, 155, 181, 8,
-      'M181 234 Q204 207 246 216 Q270 236 272 272' +
-      'Q288 300 283 337 L274 367 Q245 365 212 371' +
-      'L174 364 Q163 341 170 309 Q166 270 181 234Z', 4
-    );
+    const flameTips = [
+      { length: 83, speed: 8.3, phase: .4, draw: flowingPatch(175, 222, 56, 95, 5,
+        'M195 240 Q205 226 216 242 Q224 260 219 279 L224 309' +
+        'L184 309 Q186 272 195 240Z', 4) },
+      { length: 96, speed: 7.1, phase: 2.6, draw: flowingPatch(215, 203, 54, 105, 5,
+        'M224 227 Q229 209 247 211 Q258 229 252 249' +
+        'Q244 263 249 280 L255 300 L219 300 Q222 274 224 227Z', 4) }
+    ];
     const coalX = 134, coalY = 371;
     const coalBed = document.createElement('canvas');
     coalBed.width = 174;
@@ -316,7 +318,6 @@
       'M1024 271 Q1066 264 1108 295 Q1140 319 1154 343' +
       'Q1129 341 1097 357 L1045 372 Q1032 330 1024 271Z', 5
     );
-    const head = paintedPatch(705, 18, 292, 257, 875, 270);
     const handle = paintedPatch(1309, 337, 112, 90, 1363, 399);
     // Eye corners and the vertical Bézier controls of the open and closed upper lids.
     const eyes = [
@@ -407,14 +408,16 @@
       const heat = hearthHeat(time);
       const flameHeat = hearthHeat(time - .16);
       if (!still) {
-        // The heat travels up from the coals. The flame roots stay fixed behind the logs.
-        flames(row => {
-          const rise = smoothstep((165 - row) / 142);
-          const wave = time * 6.6 - rise * 4.7;
-          const drift = 11 * Math.sin(wave) + 5 * Math.sin(time * 9.3 - rise * 7.6);
-          const lift = 14 * (flameHeat - .5) + 7 * Math.sin(wave + 1.5);
-          return [rise * drift, row + rise * lift];
-        });
+        // Each tongue curls independently above the fixed painted flame bed.
+        for (const { length, speed, phase, draw } of flameTips) {
+          draw(row => {
+            const tip = smoothstep(1 - row / length);
+            const wave = time * speed + phase - tip * 3.8;
+            const drift = 5 * Math.sin(wave) + 2 * Math.sin(wave * 1.4);
+            const lift = 5 * (flameHeat - .5) + 3 * Math.sin(wave + 1.3);
+            return [tip * drift, row + tip * lift];
+          });
+        }
       }
       drawCoals(time, heat);
       ctx.save();
@@ -536,21 +539,16 @@
       return progress * progress * (3 - 2 * progress);
     }
 
-    function drawKeeper(time, ringAge) {
+    function drawKeeper(time) {
       const breath = Math.sin(time * 1.55);
       const sway = Math.sin(time * .92);
-      const nod = smoothstep((ringAge - .07) / .22) * (1 - smoothstep((ringAge - .31) / .52));
       if (time > blinkAt + .235) blinkAt = time + 2.5 + Math.random() * 3.5;
       const blinkAge = time - blinkAt;
       eyelids ??= eyes.map(makeEyelid);
-      // Move the face and eyelids together about the neck during the greeting.
-      head(ctx, image, .006 * sway + .033 * nod, .55 * sway - 1.6 * nod,
-        .45 * breath + 4.2 * nod, ink => {
-          for (const [index, lid] of eyelids.entries()) {
-            const amount = blinkAmount(blinkAge - index * .008);
-            if (amount > 0) lid(ink, amount);
-          }
-        });
+      for (const [index, lid] of eyelids.entries()) {
+        const amount = blinkAmount(blinkAge - index * .008);
+        if (amount > 0) lid(ctx, amount);
+      }
 
       // Move the folds within the shirt and keep the rim-lit silhouette registered.
       shoulders(row => {
@@ -575,7 +573,7 @@
       start ??= stamp;
       const time = stamp - start;
       const ringAge = Math.max(0, stamp - rangAt);
-      drawKeeper(time, ringAge);
+      drawKeeper(time);
       drawSteam(time, Math.max(0, stamp - stirredAt));
       drawHearth(time, false);
       if (ringAge < .93) {
@@ -588,8 +586,10 @@
       show,
       react(prop) {
         const time = performance.now() / 1000;
-        if (prop === 'bell') rangAt = time;
-        else stirredAt = time;
+        if (prop === 'bell') {
+          rangAt = time;
+          if (start !== undefined) blinkAt = time - start + .1;
+        } else stirredAt = time;
         frames.repaint();
       }
     };
