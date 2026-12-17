@@ -208,7 +208,7 @@
 /* The tavern painting, its hit areas and the effects share one panorama. */
 #tavern-scene { position: absolute; inset: 0; pointer-events: none }
 #stage.friend-match {
-  --room-width: min(100vw, 184dvh);
+  --room-width: min(100vw, 152dvh);
   --painting-height: calc(var(--room-width) / 2);
   --hall-panorama-top: -1.6dvh;
   --tavern-table-edge: calc(var(--hall-panorama-top) + var(--painting-height) * .55);
@@ -245,27 +245,6 @@
 #tavern-scene .hall-prop { cursor: pointer; min-width: 44px; min-height: 44px }
 #tavern-mug { --prop-x: 23.1%; --prop-y: 51.6%; --prop-width: 12.3%; --prop-height: 20.3% }
 #tavern-bell { --prop-x: 77.1%; --prop-y: 50.6%; --prop-width: 12.5%; --prop-height: 23% }
-#tavern-scene button span {
-  position: absolute;
-  top: calc(100% + .25em);
-  left: 50%;
-  transform: translateX(-50%);
-  border: 1px solid #aa7645;
-  border-radius: 2px;
-  padding: .18em .55em;
-  background: #24140ef2;
-  box-shadow: 0 2px 6px #000a;
-  color: #ffe2aa;
-  font-size: .79rem;
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity .16s ease;
-  pointer-events: none;
-}
-#tavern-scene button:focus-visible span { opacity: 1 }
-@media (hover: hover) {
-  #tavern-scene button:hover span { opacity: 1 }
-}
 
 .cider-fx, .bell-fx { position: absolute; transform: translate(-50%, -50%) }
 .cider-fx { left: 24.7%; top: 43.8%; width: 7%; height: 2.45% }
@@ -344,17 +323,6 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
 }
 @media (aspect-ratio > 7/5) and (min-width: 641px) {
   .friend-match #speech { top: max(86px, 19%) }
-  .friend-match #board {
-    --tavern-board-top: max(39%, calc(var(--tavern-table-edge) + clamp(6px, 1.25dvh, 14px)));
-    bottom: 9.6%;
-  }
-  .friend-match #board:not(.flat) {
-    --ratio: .80;
-    top: var(--tavern-board-top);
-    width: min(58vw, max(330px, 79dvh));
-    height: auto;
-  }
-  .friend-match #board.flat { --flat-height: calc(90.4% - var(--tavern-board-top)) }
 }
 @media (max-aspect-ratio: 7/5), (max-width: 640px) {
   #stage.friend-match {
@@ -370,5 +338,6 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .friend-match #surface::after { animation: none }
   [data-mug] .cider-fx::before, [data-bell] .bell-fx i:first-child { opacity: .65 }
 }
