@@ -33,7 +33,6 @@ window.createMoonlitHall = function createMoonlitHall({ audio, translate }) {
   function setNote(open, focus = false) {
     clearTimeout(noteTimer);
     bookOpen = open;
-    motion.book(open);
     if (!open) {
       note.hidden = true;
       book.setAttribute('aria-expanded', 'false');
@@ -48,8 +47,9 @@ window.createMoonlitHall = function createMoonlitHall({ audio, translate }) {
         close.focus({ preventScroll: true });
       }
     }
-    if (reduced.matches) reveal();
-    else noteTimer = setTimeout(reveal, 420);
+    const landingDelay = motion.book();
+    if (landingDelay) noteTimer = setTimeout(reveal, landingDelay);
+    else reveal();
   }
 
   function clearEcho() {

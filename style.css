@@ -70,16 +70,19 @@ h1, h2, strong { font-family: var(--title); font-weight: normal }
   z-index: -3;
 }
 #painting {
-  background: url(assets/raven.png) center top / 100% var(--painting-height) no-repeat;
+  --table-top: 58%;
+  --table-scale: 238%;
+  --table-fade: 54%;
+  z-index: 0;
+  background: url(assets/raven.png) center var(--hall-panorama-top, 0px) / 100% var(--painting-height) no-repeat;
 }
-#painting::after {
-  content: "";
+.painting-table {
   position: absolute;
-  inset: 58% 0 0;
+  inset: var(--table-top) 0 0;
   background: inherit;
-  background-size: 100% 238%;
-  background-position: bottom;
-  mask-image: linear-gradient(transparent, black 54%);
+  background-size: 100% var(--table-scale);
+  background-position: center bottom;
+  mask-image: linear-gradient(transparent, black var(--table-fade));
 }
 .shadows {
   z-index: -2;
@@ -792,7 +795,7 @@ dialog[open] { animation: reveal .19s ease-out }
     width: min(95vw, 63vh);
   }
   #stage { --painting-height: 69%; --room-width: max(115vw, 126vh) }
-  #painting::after { top: 48%; background-size: 100% 191%; mask-image: linear-gradient(transparent, black 39%) }
+  #painting { --table-top: 48%; --table-scale: 191%; --table-fade: 39% }
   .shadows {
     background: linear-gradient(#080506bf,transparent 11%, transparent 46%,#0b0706a6 76%, #080504 100%);
   }

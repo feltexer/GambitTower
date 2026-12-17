@@ -37,7 +37,7 @@ Game moves, completed lessons, trial completion or skip, language, and sound use
 
 - `index.html` and `style.css` lay out the scenes and menus.
 - `board.js` projects the board, draws the hint arrow and grain, and animates the pieces.
-- `arena.js` and `arena.css` connect the Moonlit Hall’s props to input and sound. `prop-motion.js` draws the flickering flame, cover and jaw over the original painting.
+- `arena.js` and `arena.css` connect the Moonlit Hall’s props to input and sound. `prop-motion.js` animates the candle flames, upper book and skull jaw using the original painting.
 - `scene-motion.js` animates the cover and guardian portraits from the original paintings. Grimm reacts to his first check, Ragnar leans toward the board while he thinks and reacts when you capture his queen, and the Bone King’s eyes fade when you checkmate him. The browser’s reduced-motion preference uses still poses.
 - `content.js` holds positions and solutions for the lessons and Grimm’s Trial. Mate puzzles accept any mate.
 - `locales/` holds English and Ukrainian text for the interface, dialogue and exercises.

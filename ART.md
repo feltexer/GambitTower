@@ -55,4 +55,4 @@ Use case: precise-object-edit. Edit the attached full-width original 2:1 Gambit 
 
 ## Moonlit Hall prop animation
 
-The active room keeps `assets/wolf.png` as its backdrop. `prop-motion.js` uses that image as a texture atlas for small background patches, the rotating book cover and the skull jaw. Flames, smoke, the exposed book pages and light in the eye sockets are drawn in Canvas.
+The active room keeps `assets/wolf.png` as its backdrop. The candle flames, smoke and dust are drawn in Canvas. The upper book and skull jaw move using cutouts from the painting. `arena.css` fades the warm highlights in the painting and on the board when the candles go out.
