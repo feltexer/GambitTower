@@ -9,12 +9,14 @@
   <link rel="preload" href="assets/cover-v2.png" as="image">
   <link rel="preload" href="assets/pieces.png" as="image">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="arena.css">
   <script defer src="vendor/chess.js"></script>
   <script defer src="content.js"></script>
   <script defer src="locales/en.js"></script>
   <script defer src="locales/uk.js"></script>
   <script defer src="bot.js"></script>
   <script defer src="board.js"></script>
+  <script defer src="arena.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -83,6 +85,34 @@
     <div class="room" aria-hidden="true"><div id="painting"></div></div>
     <div class="shadows" aria-hidden="true"></div>
     <div id="dust" aria-hidden="true"></div>
+    <div id="moonlit-hall" hidden>
+      <div class="hall-effects" aria-hidden="true">
+        <div class="candle-light"></div>
+        <div class="candle-smoke"></div>
+        <div class="skull-eye skull-eye-small"></div>
+        <div class="skull-eye skull-eye-large"></div>
+      </div>
+      <div class="hall-props" role="group" data-label="hallProps">
+        <button id="hall-candles" class="hall-prop" type="button" aria-pressed="false" data-label="hallCandles">
+          <span class="prop-medallion"><svg aria-hidden="true"><use href="#i-hint"/></svg></span>
+          <span class="prop-label" data-text="hallCandles">Candles</span>
+        </button>
+        <button id="hall-book" class="hall-prop" type="button" aria-controls="hall-note" aria-expanded="false" data-label="hallBook">
+          <span class="prop-medallion"><svg aria-hidden="true"><use href="#i-book"/></svg></span>
+          <span class="prop-label" data-text="hallBook">Ledger</span>
+        </button>
+        <button id="hall-skull" class="hall-prop" type="button" data-label="hallSkull">
+          <span class="prop-medallion" aria-hidden="true"><span class="skull-mark"></span></span>
+          <span class="prop-label" data-text="hallSkull">Skull</span>
+        </button>
+      </div>
+      <aside id="hall-note" aria-labelledby="hall-note-title" hidden>
+        <button id="hall-note-close" type="button" data-label="close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        <h2 id="hall-note-title" data-text="hallNoteTitle">Notes from the night watch</h2>
+        <p data-text="hallNote">I keep a candle lit by the door. In darkness the old skull remembers the moon.</p>
+      </aside>
+      <p class="visually-hidden" id="hall-feedback" role="status"></p>
+    </div>
     <header>
       <button id="tower" title="Open tower map">
         <img src="assets/crest.svg" alt="">

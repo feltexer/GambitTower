@@ -66,7 +66,9 @@
   let game, played, selected, options, hint, result, lesson, trial, pending;
   let thinkingHint = false;
   let lastReply = 0;
-  let audio;
+  let audio, noise;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const hall = window.createMoonlitHall({ sound, translate: t });
 
   function applyLanguage(code) {
     state.language = code;
@@ -88,6 +90,8 @@
     $('log').title = t('log');
     $('resign').title = t('resign');
     $('close').title = t('close');
+    $('hall-note-close').title = t('close');
+    hall.updateLanguage();
     if (!$('notice').hidden && noticeMessage) $('notice').textContent = t(noticeMessage);
     volume();
     renderHome();
@@ -146,6 +150,7 @@
 
   function showHome() {
     cancelSearch();
+    hall.setVisible(false);
     $('notice').hidden = true;
     renderHome();
     $('home-settings').append($('preferences'));
@@ -155,25 +160,59 @@
     $('home-campaign').focus({ preventScroll: true });
   }
 
-  function sound(kind) {
+  // Brief envelopes separate a wood tap, a paper scrape and a hollow knock.
+  const cues = {
+    move:    { tones: [155], body: .075, gain: .10, noise: [850, .055, .056] },
+    capture: { tones: [211, 115], body: .09, gain: .12, noise: [670, .08, .10] },
+    success: { tones: [392, 523, 784], body: .58, gain: .10, gap: .13 },
+    snuff:   { noise: [820, .24, .12] },
+    flame:   { noise: [1400, .14, .09] },
+    folio:   { noise: [2160, .17, .095] },
+    knock:   { tones: [129, 128, 112], body: .105, gain: .12, gap: .14, noise: [405, .055, .075] },
+    moon:    { tones: [293.66, 440, 523.25], body: .61, gain: .035, gap: .10 }
+  };
+
+  function envelope(start, duration, volume) {
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + .006);
+    gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
+    gain.connect(audio.destination);
+    return gain;
+  }
+
+  function playNoise(start, center, duration, volume) {
+    if (!noise) {
+      noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * .28), audio.sampleRate);
+      const samples = noise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+    const source = audio.createBufferSource(), filter = audio.createBiquadFilter();
+    source.buffer = noise;
+    filter.type = 'bandpass';
+    filter.frequency.value = center;
+    filter.Q.value = .75;
+    source.connect(filter).connect(envelope(start, duration, volume));
+    source.start(start);
+    source.stop(start + duration);
+  }
+
+  function sound(kind, delay = 0) {
     if (!state.sound || !window.AudioContext) return;
     try {
       audio ??= new AudioContext();
       if (audio.state === 'suspended') audio.resume().catch(() => {});
-      const bells = kind === 'success';
-      const tones = bells ? [392, 523, 784] : kind === 'capture' ? [184, 82] : [365, 155];
-      tones.forEach((hz, i) => {
-        const osc = audio.createOscillator(), gain = audio.createGain();
-        const t = audio.currentTime + i * (bells ? 0.13 : 0.019);
-        osc.type = bells ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(hz, t);
-        if (!bells) osc.frequency.exponentialRampToValueAtTime(hz * 0.48, t + 0.06);
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.exponentialRampToValueAtTime(0.13, t + 0.004);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + (bells ? 0.72 : 0.11));
-        osc.connect(gain).connect(audio.destination);
-        osc.start(t);
-        osc.stop(t + 0.8);
+      const cue = cues[kind];
+      const start = audio.currentTime + delay;
+      if (cue.noise) playNoise(start, ...cue.noise);
+      cue.tones?.forEach((hz, i) => {
+        const osc = audio.createOscillator(), at = start + i * (cue.gap ?? .019);
+        osc.type = cue.body > .25 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(hz, at);
+        if (cue.body < .25) osc.frequency.exponentialRampToValueAtTime(hz * .65, at + .06);
+        osc.connect(envelope(at, cue.body, cue.gain));
+        osc.start(at);
+        osc.stop(at + cue.body);
       });
     } catch { /* Audio may be disabled by browser policy. */ }
   }
@@ -261,6 +300,7 @@
     if (!lastReply) return rival().intro[level()];
     const last = played[lastReply - 1], previous = played[lastReply - 2];
     const kind = last.san.endsWith('+') ? 'check' : last.captured ? 'take' : previous?.captured ? 'loss' : 'quiet';
+    if (rivals[enemy()] === 'wolf' && kind === 'quiet') return '';
     const phrases = taunts()[kind];
     return phrases[(lastReply / 2 - 1) % phrases.length];
   }
@@ -301,6 +341,7 @@
     const learning = !!lesson;
     const trialActive = !!trial;
     const practicing = learning || trialActive;
+    hall.setVisible(!practicing && rivals[enemy()] === 'wolf');
     const solved = lesson?.solved || trialSolved();
     $('stage').classList.toggle('learning', learning);
     $('exercise').hidden = !learning;
@@ -331,7 +372,7 @@
       $('trial-feedback').textContent = t(trial.feedback);
       $('trial-feedback').classList.toggle('error', trial.error);
     }
-    $('speech').hidden = learning;
+    $('speech').hidden = learning || (!tip && !quote);
     $('tools').hidden = practicing;
     $('return').hidden = !learning;
     $('skip-trial').hidden = !trialActive || solved;
@@ -380,7 +421,7 @@
     }
     played.push(actual);
     match().moves.push({ from: actual.from, to: actual.to, promotion: actual.promotion });
-    sound(actual.captured ? 'capture' : 'move');
+    sound(actual.captured ? 'capture' : 'move', reducedMotion.matches ? 0 : .18);
     afterMove(actual);
   }
 
@@ -526,7 +567,7 @@
       state.grimmTrialSeen = true;
       save();
     }
-    sound(solved ? 'success' : 'move');
+    sound(solved ? 'success' : 'move', reducedMotion.matches ? 0 : .18);
     render(move);
     if (solved) $('advance').focus({ preventScroll: true });
     else startOpponent();
@@ -806,7 +847,13 @@
         || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.code === 'KeyH') suggest();
     if (e.code === 'KeyU') undo();
-    if (e.key === 'Escape') { cancelSearch(); clearSelection(); render(); startOpponent(); }
+    if (e.key === 'Escape') {
+      if (hall.dismissNote()) return;
+      cancelSearch();
+      clearSelection();
+      render();
+      startOpponent();
+    }
   });
 
   for (let i = 0; i < 30; i++) {

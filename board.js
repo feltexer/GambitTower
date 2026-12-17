@@ -12,6 +12,37 @@ window.createBoard = function createBoard(onSquare) {
   const squares = window.ChessLib.SQUARES;
   let focus = 'e2';
   let drag = null;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  paintGrain();
+
+  function paintGrain() {
+    const grain = document.createElement('canvas');
+    grain.width = 512;
+    grain.height = 384;
+    const brush = grain.getContext('2d');
+    if (!brush) return;
+
+    // Fixed seed so the board has the same grain in every room and after reload.
+    let seed = 59;
+    function vary() {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    for (let y = -4; y < grain.height + 4; y += 0.7 + vary() * 2.4) {
+      brush.beginPath();
+      const sway = 0.35 + vary() * 4.2;
+      const shift = vary() * 2;
+      brush.moveTo(0, y);
+      for (let x = 10; x <= grain.width + 10; x += 10) {
+        const rise = sway * (Math.sin(x / 88 + shift + y * .026) - Math.sin(shift + y * .026));
+        brush.lineTo(x, y + rise + Math.sin(x / 37 + y * .09) * .63);
+      }
+      brush.lineWidth = 0.28 + vary() * .95;
+      brush.strokeStyle = 'rgba(42, 24, 16, ' + (0.022 + vary() * .11) + ')';
+      brush.stroke();
+    }
+    box.style.setProperty('--board-grain', 'url("' + grain.toDataURL() + '")');
+  }
 
   function label(text, side, index) {
     const span = document.createElement('span');
@@ -63,7 +94,7 @@ window.createBoard = function createBoard(onSquare) {
   function place(node, sq) {
     const area = box.getBoundingClientRect();
     const cell = cells.get(sq).getBoundingClientRect();
-    const size = Math.min(cell.width * 1.02, cell.height * 1.47);
+    const size = Math.min(cell.width * 1.02, cell.height * 1.38);
     node.style.left = (cell.left + cell.width / 2 - area.left) + 'px';
     node.style.top = (cell.top + cell.height * 0.86 - area.top) + 'px';
     node.style.width = size + 'px';
@@ -112,14 +143,23 @@ window.createBoard = function createBoard(onSquare) {
         place(node, sq);
       }
       node.classList.toggle('picked', sq === selected);
-      if (origin && sq === animate.to && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (origin && sq === animate.to && !reducedMotion.matches) {
         const finish = node.getBoundingClientRect();
         const x = origin.left + origin.width / 2 - finish.left - finish.width / 2;
         const y = origin.bottom - finish.bottom;
+        const lift = Math.min(20, finish.width * .29);
         node.animate([
-          { translate: x + 'px ' + y + 'px', zIndex: 12 },
-          { translate: '0px 0px', zIndex: 12 }
-        ], { duration: 255, easing: 'cubic-bezier(.2,.8,.25,1)' });
+          { translate: x + 'px ' + y + 'px', zIndex: 12, offset: 0 },
+          { translate: x * .57 + 'px ' + (y * .57 - lift) + 'px', zIndex: 12, offset: .42 },
+          { translate: '0 0', zIndex: 12, offset: .84 },
+          { translate: '0 0', zIndex: 12, offset: 1 }
+        ], { duration: 225, easing: 'ease-out' });
+        node.firstChild.animate([
+          { scale: '1' },
+          { scale: '1', offset: .82 },
+          { scale: '1.035 .964', offset: .91 },
+          { scale: '1' }
+        ], { duration: 225 });
       }
     }
   }

@@ -3,6 +3,16 @@
 window.towerLocales = {};
 window.towerLocales.en = {
   "ui": {
+    "hallProps": "Things around the hall",
+    "hallCandles": "Candles",
+    "hallBook": "Ledger",
+    "hallSkull": "Skull",
+    "hallNoteTitle": "Notes from the night watch",
+    "hallNote": "I keep a candle lit by the door. In darkness the old skull remembers the moon.",
+    "hallDimmed": "The candlelight fades.",
+    "hallLit": "Warm light returns to the table.",
+    "hallMoonEcho": "Moonlight flickers in the skull’s eyes.",
+    "hallKnock": "Three hollow knocks come from the skull.",
     "grimmTrial": "Grimm’s Trial",
     "skipTrial": "Skip trial",
     "playGrimm": "Play Grimm",

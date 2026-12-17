@@ -1,0 +1,234 @@
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+#moonlit-hall {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hall-effects, .hall-props {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--room-width);
+  height: var(--painting-height);
+  transform: translateX(-50%);
+}
+.hall-effects { z-index: 0 }
+.hall-props { z-index: 2 }
+
+.hall-prop {
+  position: absolute;
+  left: var(--prop-x);
+  top: var(--prop-y);
+  width: var(--prop-width);
+  height: var(--prop-height);
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-content: end center;
+  pointer-events: auto;
+  border-radius: 30%;
+}
+#hall-candles { --prop-x: 11.4%; --prop-y: 26.5%; --prop-width: 13%; --prop-height: 34% }
+#hall-book { --prop-x: 7%; --prop-y: 52.6%; --prop-width: 12%; --prop-height: 16% }
+#hall-skull { --prop-x: 92.4%; --prop-y: 49%; --prop-width: 12.5%; --prop-height: 20% }
+
+.prop-medallion {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: clamp(32px, 2.45vw, 45px);
+  height: clamp(32px, 2.45vw, 45px);
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 1px solid #af9367;
+  background: radial-gradient(at 25% 15%, #3b2d26ed, #140e0eeb 73%);
+  box-shadow: inset 0 0 0 2px #140d09, inset 0 0 0 3px #bb925058, 0 2px 6px #000b;
+  color: #ebcb9b;
+  opacity: .76;
+  transition: opacity .16s, color .16s, transform .16s;
+}
+.prop-medallion svg { width: .87em; height: .87em; color: currentColor }
+.hall-prop:focus-visible { outline: none }
+.hall-prop:hover .prop-medallion,
+.hall-prop:focus-visible .prop-medallion { opacity: 1; color: #ffe9bb; transform: translateY(-2px) }
+.hall-prop:focus-visible .prop-medallion { outline: 2px solid #ffe6a1; outline-offset: 3px }
+.hall-prop:active .prop-medallion { transform: translateY(1px) }
+.hall-prop[aria-pressed=true] .prop-medallion,
+.hall-prop[aria-expanded=true] .prop-medallion {
+  opacity: 1;
+  background: radial-gradient(at 25% 15%, #4b5364, #1d232b 71%);
+}
+[data-echo] #hall-skull .prop-medallion { color: #ffce82; opacity: 1 }
+[data-echo=moon] #hall-skull .prop-medallion { color: #d3ecff }
+.prop-label {
+  position: absolute;
+  left: 50%;
+  bottom: -1.6em;
+  transform: translateX(-50%);
+  opacity: 0;
+  padding: .08em .55em;
+  border: 1px solid #806745;
+  background: #100e0ded;
+  color: #f1d8ae;
+  text-shadow: 0 1px 3px #050403;
+  font-size: .79rem;
+  white-space: nowrap;
+  transition: opacity .16s;
+}
+.hall-prop:hover .prop-label, .hall-prop:focus-visible .prop-label { opacity: 1 }
+.skull-mark {
+  display: block;
+  width: .78em;
+  height: .69em;
+  position: relative;
+  border: 1px solid currentColor;
+  border-radius: 47% 47% 34% 34%;
+  background: radial-gradient(circle at 30% 54%, currentColor 13%, transparent 15%),
+    radial-gradient(circle at 70% 54%, currentColor 13%, transparent 15%);
+}
+.skull-mark::after {
+  content: "";
+  position: absolute;
+  bottom: -.19em;
+  left: 20%;
+  width: 60%;
+  height: .19em;
+  border: 1px solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 2px 2px;
+}
+
+.candle-light {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 29%;
+  height: 70%;
+  background: radial-gradient(ellipse at 34% 43%, #ffad471c, transparent 63%);
+  transition: opacity .38s, background-color .38s;
+}
+.dimmed .candle-light {
+  background: radial-gradient(ellipse at 33% 44%, #121623f2 4%, #121623c2 35%, transparent 73%);
+  mix-blend-mode: multiply;
+}
+#stage .room { transition: filter .35s ease }
+#stage:has(#moonlit-hall:not([hidden])) #dust { opacity: .46 }
+#stage:has(#moonlit-hall.dimmed) .room { filter: brightness(.86) saturate(.86) }
+.candle-smoke {
+  position: absolute;
+  left: 10%;
+  top: 11%;
+  width: .48rem;
+  height: 2.8rem;
+  background: linear-gradient(transparent, #dbd3b6b2);
+  border-radius: 50%;
+  filter: blur(4px);
+  opacity: 0;
+}
+.dimmed .candle-smoke { animation: snuffed 1.15s ease-out }
+@keyframes snuffed {
+  0% { opacity: 0; transform: translate(-20%,0) scale(.5, .2) }
+  27% { opacity: .53 }
+  100% { opacity: 0; transform: translate(2rem,-5rem) scale(2, 1.2) rotate(25deg) }
+}
+.skull-eye {
+  position: absolute;
+  width: 1.7%;
+  height: 4.7%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(ellipse, #ffe2a0a9, #cd581f94 36%, transparent 70%);
+  mix-blend-mode: screen;
+}
+.skull-eye-small { top: 45.6%; left: 87.6%; width: .9%; height: 3.9% }
+.skull-eye-large { top: 48.5%; left: 90.4% }
+[data-echo] .skull-eye { animation: skull-echo 1.8s ease-in-out }
+[data-echo=moon] .skull-eye {
+  background: radial-gradient(ellipse, #e1fbff, #78c0eea6 33%, transparent 70%);
+}
+@keyframes skull-echo {
+  0%, 100% { opacity: 0 }
+  12%, 41% { opacity: .8 }
+  24%, 57% { opacity: .32 }
+  72% { opacity: .14 }
+}
+
+#hall-note {
+  position: absolute;
+  left: var(--side);
+  top: 58%;
+  z-index: 2;
+  width: min(22vw, 375px);
+  padding: 1.15rem 1.3rem .9rem;
+  border: 1px solid #c89d71;
+  border-radius: 3px 6px 6px 3px;
+  background:
+    linear-gradient(90deg, #6d3b16ae, transparent 8%, transparent 96%, #8e54285c),
+    radial-gradient(ellipse at 35% 20%, #f4d9a1, #d6aa73 92%);
+  box-shadow: inset 2px 0 #744928, inset 0 -3px #9a6a44, 2px 6px 17px #060403a9;
+  color: #3a241b;
+  pointer-events: auto;
+  transform-origin: left center;
+  animation: folio-open .21s ease-out forwards;
+}
+@keyframes folio-open {
+  from { opacity: .15; transform: perspective(580px) rotateY(-27deg) }
+  to { opacity: 1; transform: perspective(580px) rotateY(0) }
+}
+#hall-note-title {
+  color: #43261b;
+  font-size: 1.05rem;
+  margin: 0 1.05rem .4rem 0;
+  line-height: 1.12;
+}
+#hall-note p { line-height: 1.21; font-size: .97rem }
+#hall-note-close {
+  position: absolute;
+  top: .27rem;
+  right: .27rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  display: grid;
+  place-items: center;
+}
+#hall-note-close svg { color: #51341e; width: .85rem }
+#hall-note-close:focus-visible { outline-color: #573018; outline-offset: -2px }
+
+@media (max-aspect-ratio: 7/5), (max-width: 760px) {
+  .hall-props {
+    top: clamp(103px, 16%, 158px);
+    left: var(--side);
+    transform: none;
+    width: auto;
+    height: auto;
+    display: flex;
+    gap: .26rem;
+  }
+  .hall-prop {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    width: 44px;
+    height: 44px;
+    place-content: center;
+  }
+  .prop-medallion { width: 36px; height: 36px }
+  .prop-label { bottom: -1.1em }
+  #hall-note {
+    top: clamp(156px, 24%, 224px);
+    left: var(--side);
+    width: min(82vw, 290px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dimmed .candle-smoke { display: none }
+  [data-echo] .skull-eye { opacity: .65 }
+}
