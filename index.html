@@ -9,19 +9,19 @@
   <link rel="preload" href="assets/cover-v2.png" as="image">
   <link rel="preload" href="assets/pieces.png" as="image">
   <link rel="stylesheet" href="style.css?v=tavern">
-  <link rel="stylesheet" href="arena.css?v=tavern-motion">
+  <link rel="stylesheet" href="arena.css?v=friend-hints">
   <script defer src="vendor/chess.js"></script>
   <script defer src="content.js"></script>
-  <script defer src="locales/en.js?v=tavern"></script>
-  <script defer src="locales/uk.js?v=tavern"></script>
+  <script defer src="locales/en.js?v=friend-hints"></script>
+  <script defer src="locales/uk.js?v=friend-hints"></script>
   <script defer src="bot.js"></script>
   <script defer src="board.js?v=friend-match"></script>
   <script defer src="prop-motion.js"></script>
-  <script defer src="scene-motion.js?v=tavern-motion"></script>
+  <script defer src="scene-motion.js?v=hearth-flames"></script>
   <script defer src="audio.js?v=tavern"></script>
   <script defer src="arena.js?v=tavern-motion"></script>
   <script defer src="history-window.js?v=72df752"></script>
-  <script defer src="game.js?v=tavern-motion"></script>
+  <script defer src="game.js?v=friend-hints"></script>
 </head>
 <body>
   <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
@@ -212,7 +212,10 @@
           </button>
         </div>
       </div>
-      <button class="metal" id="hint" title="Hint (H)"><svg aria-hidden="true"><use href="#i-hint"/></svg><span id="hint-label" data-text="hint">Hint</span></button>
+      <button class="metal" id="hint" title="Hint (H)" aria-keyshortcuts="H">
+        <svg aria-hidden="true"><use href="#i-hint"/></svg><span id="hint-label" data-text="hint">Hint</span>
+        <span id="hint-count" aria-hidden="true" hidden></span>
+      </button>
       <div id="tools">
         <button class="metal square" id="undo" data-label="undo" aria-label="Undo move" title="Undo move (U)"><svg><use href="#i-undo"/></svg></button>
         <button class="metal square" id="log" type="button" data-label="log" aria-label="Move history" title="Move history (L)" aria-controls="match-history" aria-expanded="false" aria-keyshortcuts="L"><svg aria-hidden="true"><use href="#i-log"/></svg></button>

@@ -1,7 +1,7 @@
 'use strict';
 
 (() => {
-  function sceneFrames(draw) {
+  function sceneFrames(draw, interval = .038) {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let visible = false, frame, last = -Infinity;
 
@@ -11,7 +11,7 @@
         frame = undefined;
         if (!visible || document.hidden) return;
         const time = stamp / 1000;
-        if (time - last < .038) return request();
+        if (time - last < interval) return request();
         last = time;
         if (draw(time, reduced.matches) && !reduced.matches) request();
       });
@@ -284,7 +284,15 @@
     if (!ctx) return { show() {}, react() {} };
 
     // Locations in the original 1774 × 887 Copper Oak painting.
-    const fire = paintedPatch(143, 191, 157, 212, 217, 380);
+    // Keep the flame tips inside the fireplace and behind the logs.
+    const hearth = new Path2D('M171 382 C172 317 164 273 195 227 Q222 193 253 215 C276 240 302 329 287 391 Q263 379 248 375 Q241 355 232 349 Q226 347 218 354Z');
+    const tongues = [
+      { x: 188, y: 383, height: 82, width: 10, phase: 3.2 },
+      { x: 231, y: 370, height: 126, width: 15, phase: 2.4 },
+      { x: 213, y: 374, height: 133, width: 16, phase: .6 },
+      { x: 256, y: 384, height: 89, width: 12, phase: 4.8 },
+      { x: 271, y: 385, height: 51, width: 8, phase: 1.5 }
+    ];
     const shoulders = paintedPatch(550, 227, 694, 204, 894, 418);
     const head = paintedPatch(702, 36, 308, 283, 875, 267);
     const handle = paintedPatch(1309, 337, 112, 90, 1363, 399);
@@ -309,7 +317,7 @@
       period: 1.8 + Math.random() * 2.3,
       size: .7 + Math.random() * 1.45
     }));
-    const frames = sceneFrames(paint);
+    const frames = sceneFrames(paint, .026);
     let image, start;
     let rangAt = -Infinity, stirredAt = -Infinity;
 
@@ -327,9 +335,37 @@
       image.src = 'assets/tavern.png';
     }
 
+    function drawFlames(time) {
+      ctx.save();
+      ctx.clip(hearth);
+      ctx.filter = 'blur(1.7px)';
+      for (const { x, y, height, width, phase } of tongues) {
+        const wave = time * 5 + phase;
+        const h = height * (1 + .14 * Math.sin(wave) + .1 * Math.sin(time * 8.3 + phase * 2));
+        const curl = width * (.72 * Math.sin(wave - .7) + .39 * Math.sin(wave * 1.6));
+        const bend = width * Math.sin(wave - 2.1) * .66;
+        const flame = ctx.createLinearGradient(0, y - h, 0, y);
+        flame.addColorStop(0, '#ff962c00');
+        flame.addColorStop(.14, '#ff8b339e');
+        flame.addColorStop(.44, '#ffb34cb8');
+        flame.addColorStop(.74, '#fff3a7c7');
+        flame.addColorStop(1, '#fff3a700');
+        ctx.fillStyle = flame;
+        ctx.globalAlpha = .64 + .2 * Math.sin(wave - 1.1);
+        ctx.beginPath();
+        ctx.moveTo(x - width, y);
+        ctx.bezierCurveTo(x - width * 1.25, y - h * .33, x + bend - width, y - h * .44, x + bend - width * .48, y - h * .58);
+        ctx.bezierCurveTo(x + bend + width * .2, y - h * .74, x + curl - width * .84, y - h * .84, x + curl, y - h);
+        ctx.bezierCurveTo(x + curl - width * .25, y - h * .84, x + bend + width * .95, y - h * .76, x + bend + width * .57, y - h * .58);
+        ctx.bezierCurveTo(x + bend + width * .32, y - h * .39, x + width * 1.17, y - h * .27, x + width, y);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     function drawHearth(time) {
-      const flicker = Math.sin(time * 7.1) * .5 + Math.sin(time * 12.6) * .29 + Math.sin(time * 19.2) * .21;
-      fire(ctx, image, .047 * flicker + .035 * Math.sin(time * 4.2), 3 * flicker, -5 * Math.sin(time * 9.4));
+      const flicker = Math.sin(time * 4.6) * .52 + Math.sin(time * 7.3) * .31 + Math.sin(time * 11.8) * .17;
+      drawFlames(time);
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
       glow(ctx, 210, 334, 245, 231, '#f76c21', .10 + flicker * .052);
