@@ -14,6 +14,7 @@ Open **Settings** with the gear in the main menu or at the board to choose a lan
 - **Grimm’s Trial.** This optional warm-up appears before the first tower game. Give check and attack the rook with one knight move. After Grimm responds, take his rook. Ask for a hint twice to reveal the move. You can skip the trial or replay it from the tower map.
 - **Lessons.** Start with First steps if you are new to chess. Each of the 11 lessons has two puzzles and allows retries. You can resume an open lesson from the main menu until you close the page.
 - **Play the bot.** Choose any guardian and difficulty. Free play keeps its own game. Wins in this mode leave your tower progress as it is.
+- **Play a friend.** Two players take turns on one device. Choose a hall to play in. After each move the board turns so that the player to move sits at the bottom. Either player can ask for a hint, Undo takes back one move, and Resign ends the game for the player to move. The friend game is saved apart from the tower and free play.
 - **Explore the halls.** Click the candles, books or skull in any guardian's hall to discover their reactions. They also work with Tab and Enter. Each hall uses its own painting for the moving parts.
 
 Select a piece and its destination or drag the piece. Dots mark open destinations and rings mark captures. To castle, move the king two squares. When a pawn promotes, choose the new piece.
@@ -21,7 +22,7 @@ Select a piece and its destination or drag the piece. Dots mark open destination
 | Control | Action |
 | --- | --- |
 | Lantern or H | Ask for advice, then press again to show the move in a match or Grimm’s Trial. In a lesson, reveal the move immediately. |
-| Back arrow or U | Undo your last move and the bot’s reply |
+| Back arrow or U | Undo your last move and the bot’s reply, or one move in a friend game |
 | Scroll icon or L | Open the live move history, captured pieces and notation guide |
 | Match | Open the match menu and the resignation confirmation |
 | Tab, arrow keys, Enter or Space | Focus the board, navigate and select squares |
@@ -38,7 +39,7 @@ Game moves, completed lessons, trial completion or skip, language, and sound use
 ## Project files
 
 - `index.html` and `style.css` lay out the scenes and menus.
-- `board.js` projects the board, draws the hint arrow and grain, and animates the pieces.
+- `board.js` projects the board, draws the hint arrow and grain, animates the pieces, and turns the board for the player to move in a friend game.
 - `arena.js` and `arena.css` connect the halls’ props to input and sound. `prop-motion.js` animates the candle flames, upper book and skull jaw using the original painting.
 - `scene-motion.js` animates the cover and guardian portraits from the original paintings. Grimm reacts to his first check, Ragnar leans toward the board while he thinks and reacts when you capture his queen, and the Bone King’s eyes fade when you checkmate him. The browser’s reduced-motion preference uses still poses.
 - `content.js` holds positions and solutions for the lessons and Grimm’s Trial. Mate puzzles accept any mate.
