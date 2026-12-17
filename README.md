@@ -6,7 +6,7 @@ Chip is a Chihuahua in a red cloak. Beat Grimm the Raven, Ragnar the Werewolf, a
 
 If you received a ZIP, extract the whole archive. Open `index.html` in a modern browser. Keep the rest of the files beside it. The game runs offline without a server or installation.
 
-Open **Settings** with the gear in the main menu or at the board to choose a language, a board view, whether to display coordinates, and the sound level. The browser remembers your preferences. English, perspective and visible coordinates are the defaults.
+Open **Settings** with the gear in the main menu or at the board to choose a language, a board view, whether to display coordinates, and the sound level. The browser remembers your preferences. English, perspective and visible coordinates are the defaults. If the menu opens quietly, click, tap or use the keyboard to start the music.
 
 ## Play
 
@@ -43,7 +43,7 @@ Game moves, completed lessons, trial completion or skip, language, and sound use
 - `scene-motion.js` animates the cover and guardian portraits from the original paintings. Grimm reacts to his first check, Ragnar leans toward the board while he thinks and reacts when you capture his queen, and the Bone King’s eyes fade when you checkmate him. The browser’s reduced-motion preference uses still poses.
 - `content.js` holds positions and solutions for the lessons and Grimm’s Trial. Mate puzzles accept any mate.
 - `locales/` holds English and Ukrainian text for the interface, dialogue and exercises.
-- `audio.js` plays the original Tower Vigil theme at the board and mixes the effects and room ambience. The sound controls in Settings apply to all three. Rerender the theme with `python tools/render_score.py assets/tower-vigil.wav`.
+- `audio.js` plays the original Chip's Lantern theme in the main menu and Tower Vigil at the board. The sound controls in Settings apply to the music, effects and room ambience. Rerender the loops with `python tools/render_menu_score.py assets/chip-lantern.wav` or `python tools/render_score.py assets/tower-vigil.wav`.
 - `game.js` manages scenes, games, saves and dialogs.
 - `bot.js` runs offline. Easy sometimes picks a random legal move. Medium searches up to two plies. Hard searches up to four within its time budget. These levels have no measured ratings.
 - [ART.md](ART.md) lists the artwork and image generation prompts.

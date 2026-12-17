@@ -11,7 +11,7 @@ window.createTowerAudio = function createTowerAudio(volume) {
   const pieceWeight = { p: 0, n: .36, b: .44, r: .64, q: .86, k: 1 };
 
   let context, master, room, ambience, ambienceBuffer;
-  let score;
+  let menuScore, boardScore;
   let inHall = false;
   let onBoard = false;
   const voices = new Map();
@@ -269,17 +269,32 @@ window.createTowerAudio = function createTowerAudio(volume) {
     }
   }
 
+  function createScore(source) {
+    const track = new Audio();
+    track.preload = 'none';
+    track.loop = true;
+    track.src = source;
+    return track;
+  }
+
   function updateScore() {
-    if (!volume || !onBoard || document.hidden) {
-      score?.pause();
+    const active = onBoard ? boardScore : menuScore;
+    const inactive = onBoard ? menuScore : boardScore;
+    inactive?.pause();
+    if (!volume || document.hidden) {
+      active?.pause();
       return;
     }
-    if (!score) {
-      score = new Audio('assets/tower-vigil.wav');
-      score.loop = true;
-    }
-    score.volume = volume;
-    if (score.paused) score.play().catch(() => {});
+    const track = onBoard
+      ? (boardScore ??= createScore('assets/tower-vigil.wav'))
+      : (menuScore ??= createScore('assets/chip-lantern.wav'));
+    track.volume = volume;
+    if (track.paused) track.play().catch(() => {});
+  }
+
+  function retryMenuScore(event) {
+    // Browsers can require a click, tap or key press before playing the title music.
+    if (!onBoard && event.isTrusted && !event.repeat && menuScore?.paused) updateScore();
   }
 
   function updateOutput() {
@@ -291,6 +306,9 @@ window.createTowerAudio = function createTowerAudio(volume) {
   }
 
   document.addEventListener('visibilitychange', updateOutput);
+  document.addEventListener('click', retryMenuScore);
+  document.addEventListener('keydown', retryMenuScore);
+  updateScore();
 
   return {
     play,

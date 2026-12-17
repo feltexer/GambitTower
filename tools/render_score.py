@@ -69,7 +69,7 @@ FRAMES = round(len(LUTE) * BEATS_PER_BAR * BEAT * RATE)
 
 
 def pitch(note):
-    semitone = SEMITONES[note[0]] - ('b' in note)
+    semitone = SEMITONES[note[0]] + ('#' in note) - ('b' in note)
     midi = (int(note[-1]) + 1) * 12 + semitone
     return 440 * 2 ** ((midi - 69) / 12)
 
@@ -131,9 +131,10 @@ def place(channels, note, at, pan):
     angle = (pan + 1) * pi / 4
     left_gain, right_gain = cos(angle), sin(angle)
     start = round(at * RATE)
+    frames = len(left)
     fade_frames = round(.085 * RATE)
     for i, sample in enumerate(note):
-        index = (start + i) % FRAMES
+        index = (start + i) % frames
         sample *= min(1, (len(note) - 1 - i) / fade_frames)
         left[index] += sample * left_gain
         right[index] += sample * right_gain
@@ -158,7 +159,8 @@ def score():
 
 
 def mix_room(dry):
-    stereo = [array('f', [0]) * FRAMES for _ in range(2)]
+    frames = len(dry[0])
+    stereo = [array('f', [0]) * frames for _ in range(2)]
     # Decorrelated stone reflections. Wrap the soft tail across the loop boundary.
     early = (((.031, .14), (.079, .095), (.146, .056), (.258, .027), (.435, .014)),
              ((.042, .13), (.093, .099), (.171, .053), (.281, .026), (.472, .012)))
@@ -170,7 +172,7 @@ def mix_room(dry):
         high = 0
         remove_rumble = 1 - exp(-tau * 57 / RATE)
         tame_brightness = 1 - exp(-tau * 3100 / RATE)
-        for i in range(-RATE // 20, FRAMES):
+        for i in range(-RATE // 20, frames):
             reflection = sum((direct[i - delay] * .38 + opposite[i - delay] * .62) * gain
                              for delay, gain in taps)
             mixed = .94 * direct[i] + reflection
@@ -181,18 +183,23 @@ def mix_room(dry):
     return stereo
 
 
-def render(destination):
-    channels = mix_room(score())
+def write_loop(destination, dry):
+    channels = mix_room(dry)
+    frames = len(channels[0])
     peak = max(max(map(abs, channel)) for channel in channels)
-    rms = sqrt(sum(sum(sample * sample for sample in channel) for channel in channels) / (2 * FRAMES))
-    # Master for gameplay playback so mobile and desktop start from the same headroom.
+    rms = sqrt(sum(sum(sample * sample for sample in channel) for channel in channels) / (2 * frames))
+    # Leave headroom for game sounds at the same volume setting.
     gain = min(.145 / peak, .026 / rms)
-    frames = array('h', (round(sample * gain * 32767) for frame in zip(*channels) for sample in frame))
+    pcm = array('h', (round(sample * gain * 32767) for frame in zip(*channels) for sample in frame))
     destination.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(destination), 'wb') as output:
-        output.setparams((2, 2, RATE, FRAMES, 'NONE', 'not compressed'))
-        output.writeframes(frames.tobytes())
-    print(f'{destination.name}: {FRAMES / RATE:.2f} seconds, {FRAMES:,} stereo frames')
+        output.setparams((2, 2, RATE, frames, 'NONE', 'not compressed'))
+        output.writeframes(pcm.tobytes())
+    print(f'{destination.name}: {frames / RATE:.2f} seconds, {frames:,} stereo frames')
+
+
+def render(destination):
+    write_loop(destination, score())
 
 
 if __name__ == '__main__':
