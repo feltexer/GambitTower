@@ -161,7 +161,7 @@
 
   window.createGuardianMotion = function createGuardianMotion(canvas) {
     const ctx = canvas.getContext('2d');
-    if (!ctx) return { show() {}, react() {}, clearReaction() {}, setDefeated() {} };
+    if (!ctx) return { show() {}, react() {}, clearReaction() {}, setDefeated() {}, setThinking() {} };
 
     // The patches use the native 1774 × 887 portraits and stay above the board.
     const grimmHead = paintedPatch(707, 43, 360, 312, 882, 302);
@@ -176,6 +176,7 @@
     const frames = sceneFrames(paint);
     let enemy, image, reactionAt = Infinity, defeatedAt = Infinity;
     let contactTimer, reactionTimer;
+    let thinking = false;
 
     function clearReaction() {
       clearTimeout(contactTimer);
@@ -187,6 +188,7 @@
     function show(next) {
       if (enemy === next) return;
       enemy = next;
+      thinking = false;
       clearReaction();
       defeatedAt = Infinity;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -225,7 +227,8 @@
       if (enemy === 'wolf') {
         const snarl = reacting ? (still ? .76 : Math.sin(Math.PI * age) ** .68) : 0;
         if (!still || reacting) {
-          ragnarHead(ctx, image, -.009 * snarl, 0, -2.4 * breath + 4 * snarl);
+          const lean = thinking && !still ? (1 - snarl) : 0;
+          ragnarHead(ctx, image, .014 * lean - .009 * snarl, 0, -2.4 * breath + 4 * snarl + 3 * lean);
           if (snarl) {
             leftEar(ctx, image, -.11 * snarl, -2 * snarl, 2 * snarl);
             rightEar(ctx, image, .11 * snarl, 2 * snarl, 2 * snarl);
@@ -249,6 +252,11 @@
     return {
       show,
       clearReaction,
+      setThinking(on) {
+        if (thinking === on) return;
+        thinking = on;
+        frames.repaint();
+      },
       react(delay, onContact) {
         clearReaction();
         reactionAt = performance.now() / 1000 + delay;

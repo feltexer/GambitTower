@@ -6,7 +6,7 @@ Chip is a Chihuahua in a red cloak. Beat Grimm the Raven, Ragnar the Werewolf, a
 
 If you received a ZIP, extract the whole archive. Open `index.html` in a modern browser. Keep the rest of the files beside it. The game runs offline without a server or installation.
 
-Open **Settings** with the gear in the main menu or at the board to choose English or Ukrainian, mute sound, or adjust the overall volume. The browser remembers your preferences. English is the default.
+Open **Settings** with the gear in the main menu or at the board to choose English or Ukrainian, switch between the perspective and flat board, mute sound, or adjust the overall volume. The browser remembers your preferences. English and the perspective board are the defaults.
 
 ## Play
 
@@ -34,7 +34,7 @@ Game moves, completed lessons, trial completion or skip, language, and sound use
 - `index.html` and `style.css` lay out the scenes and menus.
 - `board.js` projects the board, draws its grain, and animates the pieces.
 - `arena.js` and `arena.css` connect the Moonlit Hall’s props to input and sound. `prop-motion.js` draws the flickering flame, cover and jaw over the original painting.
-- `scene-motion.js` animates the cover and guardian portraits from the original paintings. Grimm reacts to his first check, Ragnar reacts when you capture his queen, and the Bone King’s eyes fade when you checkmate him. The browser’s reduced-motion preference uses still poses.
+- `scene-motion.js` animates the cover and guardian portraits from the original paintings. Grimm reacts to his first check, Ragnar leans toward the board while he thinks and reacts when you capture his queen, and the Bone King’s eyes fade when you checkmate him. The browser’s reduced-motion preference uses still poses.
 - `content.js` holds positions and solutions for the lessons and Grimm’s Trial. Mate puzzles accept any mate.
 - `locales/` holds English and Ukrainian text for the interface, dialogue and exercises.
 - `audio.js` plays the original Tower Vigil theme at the board and mixes the effects and room ambience. The sound controls in Settings apply to all three. Rerender the theme with `python tools/render_score.py assets/tower-vigil.wav`.

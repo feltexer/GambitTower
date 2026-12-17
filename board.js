@@ -1,6 +1,6 @@
 'use strict';
 
-// The grid is a single projected plane. The upright pieces share its hit targets.
+// The tiles form one plane. Figures are drawn upright above it.
 window.createBoard = function createBoard(onSquare) {
   const box = document.getElementById('board');
   const plane = document.getElementById('surface');
@@ -55,9 +55,7 @@ window.createBoard = function createBoard(onSquare) {
 
   for (let i = 0; i < 8; i++) {
     label(files[i], 'south', i);
-    label(files[i], 'north', i);
     label(8 - i, 'west', i);
-    label(8 - i, 'east', i);
   }
   for (const corner of ['nw', 'ne', 'sw', 'se']) {
     const ornament = document.createElement('i');
@@ -83,26 +81,39 @@ window.createBoard = function createBoard(onSquare) {
   function project() {
     const w = box.clientWidth, h = box.clientHeight;
     if (!w || !h) return;
-    const r = Number(getComputedStyle(box).getPropertyValue('--ratio'));
-    const dx = (1 - r) * w / 2;
-    plane.style.transform = 'matrix3d(' + [
-      r, 0, 0, 0, -dx / h, r, 0, (r - 1) / h, 0, 0, 1, 0, dx, 0, 0, 1
-    ].join(',') + ')';
+    if (box.classList.contains('flat')) {
+      plane.style.transform = '';
+    } else {
+      const ratio = Number(getComputedStyle(box).getPropertyValue('--ratio'));
+      const inset = (1 - ratio) * w / 2;
+      plane.style.transform = 'matrix3d(' + [
+        ratio, 0, 0, 0, -inset / h, ratio, 0, (ratio - 1) / h, 0, 0, 1, 0, inset, 0, 0, 1
+      ].join(',') + ')';
+    }
     for (const [sq, node] of figures) place(node, sq);
+  }
+
+  function setView(view) {
+    cancelDrag();
+    box.classList.toggle('flat', view === 'flat');
+    project();
   }
 
   function place(node, sq) {
     const area = box.getBoundingClientRect();
     const cell = cells.get(sq).getBoundingClientRect();
-    const size = Math.min(cell.width * 1.02, cell.height * 1.38);
+    const flat = box.classList.contains('flat');
+    const size = flat ? Math.min(cell.width, cell.height) * .86 : Math.min(cell.width * .97, cell.height * 1.29);
+    const base = flat ? .93 : .86;
     node.style.left = (cell.left + cell.width / 2 - area.left) + 'px';
-    node.style.top = (cell.top + cell.height * 0.86 - area.top) + 'px';
+    node.style.top = (cell.top + cell.height * base - area.top) + 'px';
     node.style.width = size + 'px';
     node.style.zIndex = 9 - Number(sq[1]);
   }
 
   function render(game, { selected, options, last, hint, target, animate, names, t }) {
     cancelDrag();
+    box.classList.toggle('has-selection', Boolean(selected));
     const checked = game.isCheck() ? game.turn() : null;
     const origin = animate && figures.get(animate.from)?.getBoundingClientRect();
     let contactDelay = 0;
@@ -203,8 +214,8 @@ window.createBoard = function createBoard(onSquare) {
     const to = squareAt(document.elementFromPoint(e.clientX, e.clientY));
     const { from, ghost } = drag;
     cancelDrag();
-    if (from === to) onSquare(from);
-    else if (ghost && to) onSquare(to, from);
+    if (ghost && to && from !== to) onSquare(to, from);
+    else if (!ghost && from === to) onSquare(from);
   });
   box.addEventListener('lostpointercapture', cancelDrag);
   box.addEventListener('pointercancel', cancelDrag);
@@ -222,5 +233,5 @@ window.createBoard = function createBoard(onSquare) {
   });
   new ResizeObserver(project).observe(box);
   project();
-  return { render };
+  return { render, setView };
 };

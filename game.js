@@ -17,7 +17,7 @@
   const cleanStart = () => ({
     mode: 'tower', floor: 0, wins: 0, floors: rivals.map(emptyMatch),
     free: { ...emptyMatch(), enemy: 0, level: 0 }, completed: [],
-    sound: true, volume: 100, language: defaultLanguage, grimmTrialSeen: false
+    sound: true, volume: 100, language: defaultLanguage, boardView: 'perspective', grimmTrialSeen: false
   });
 
   function restore() {
@@ -31,6 +31,7 @@
           && data.floors.length === rivals.length && [...data.floors, data.free].every(m => Array.isArray(m.moves))) {
         data.completed = lessons.map((_, i) => i).filter(i => data.completed.includes(i));
         data.language = supports(data.language) ? data.language : defaultLanguage;
+        data.boardView = data.boardView === 'flat' ? 'flat' : 'perspective';
         data.sound = data.sound !== false;
         data.volume = Number.isInteger(data.volume) ? Math.min(100, Math.max(0, data.volume)) : 100;
         data.grimmTrialSeen = data.grimmTrialSeen === true;
@@ -66,6 +67,7 @@
   const floorName = index => t('floor', { floor: roman[index] });
   const level = () => free() ? state.free.level : state.floor;
   const board = window.createBoard(select);
+  board.setView(state.boardView);
   let game, played, selected, options, hint, result, lesson, trial, pending;
   let thinkingHint = false;
   let lastReply = 0;
@@ -316,10 +318,11 @@
     return t(played.length ? 'trialCaptureLine' : 'trialForkLine');
   }
 
-  function status() {
+  function status(ragnarThinking) {
     if (trialSolved()) return t('trialComplete');
     if (lesson) return t(lesson.solved ? 'correct' : 'yourTurn');
     if (result) return t(result.title);
+    if (ragnarThinking) return t(game.isCheck() ? 'ragnarInCheck' : 'ragnarThinking');
     if (game.turn() === 'b') return t(trial ? 'trialWaiting' : game.isCheck() ? 'theirCheck' : 'theirTurn');
     if (thinkingHint) return t('searching');
     if (hint) return locale.names[hint.piece] + '  ' + hint.from + ' → ' + hint.to;
@@ -357,10 +360,15 @@
     const trialActive = !!trial;
     const practicing = learning || trialActive;
     const guardianKey = learning ? null : trialActive ? rivals[0] : rivals[enemy()];
+    const solved = lesson?.solved || trialSolved();
+    const ragnarThinking = guardianKey === 'wolf' && !result && game.turn() === 'b' && Boolean(pending);
     hall.setVisible(!practicing && guardianKey === 'wolf');
     guardian.show(guardianKey);
-    const solved = lesson?.solved || trialSolved();
-    $('stage').classList.toggle('learning', learning);
+    guardian.setThinking(ragnarThinking);
+    const stage = $('stage');
+    stage.classList.toggle('learning', learning);
+    stage.classList.toggle('your-turn', !result && !solved && game.turn() === 'w');
+    stage.classList.toggle('ragnar-thinking', ragnarThinking);
     $('exercise').hidden = !learning;
     if (learning) {
       const taskCount = lessons[lesson.index].puzzles.length;
@@ -399,8 +407,10 @@
     $('resign').disabled = !!result;
     $('advance').hidden = !solved && !result;
     $('advance').innerHTML = t(trialActive ? 'playGrimm' : result ? 'result' : 'next') + icon('next');
-    $('status').textContent = status();
-    $('status').classList.toggle('alert', game.isCheck() && !result && !lesson?.solved);
+    const statusNode = $('status');
+    const line = status(ragnarThinking);
+    if (statusNode.textContent !== line) statusNode.textContent = line;
+    statusNode.classList.toggle('alert', game.isCheck() && !result && !lesson?.solved);
     $('captures').replaceChildren();
     if (!lesson) {
       for (const move of played.filter(m => m.color === 'w' && m.captured)) {
@@ -691,6 +701,13 @@
         </select>
       </div>
       <div class="setting-row">
+        <label for="board-view" data-text="boardView">${t('boardView')}</label>
+        <select id="board-view" class="metal">
+          <option value="perspective" data-text="boardPerspective">${t('boardPerspective')}</option>
+          <option value="flat" data-text="boardFlat">${t('boardFlat')}</option>
+        </select>
+      </div>
+      <div class="setting-row">
         <label for="sound-enabled" data-text="sound">${t('sound')}</label>
         <input id="sound-enabled" type="checkbox">
       </div>
@@ -709,6 +726,14 @@
       applyLanguage(language.value);
       save();
       if (!$('stage').hidden) render();
+    };
+
+    const view = $('board-view');
+    view.value = state.boardView;
+    view.onchange = () => {
+      state.boardView = view.value;
+      board.setView(state.boardView);
+      save();
     };
 
     const sound = $('sound-enabled');
