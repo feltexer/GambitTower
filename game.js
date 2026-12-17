@@ -13,6 +13,7 @@
   const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
   const roman = ['I', 'II', 'III'];
   const storageKey = 'gambit-tower-v1';
+  const pieceValues = { q: 9, r: 5, b: 3, n: 3, p: 1, k: 0 };
   const emptyMatch = () => ({ moves: [], resigned: false });
   const cleanStart = () => ({
     mode: 'tower', floor: 0, wins: 0, floors: rivals.map(emptyMatch),
@@ -99,7 +100,8 @@
     $('chip-portrait').alt = t('chipPortrait');
     $('hint').title = t('hint') + ' (H)';
     $('undo').title = t('undo') + ' (U)';
-    $('log').title = t('log');
+    $('log').title = t('log') + ' (L)';
+    $('history-close').title = t('close');
     $('resign').title = t('resign');
     $('close').title = t('close');
     $('hall-note-close').title = t('close');
@@ -202,6 +204,7 @@
   }
 
   function showHome() {
+    setHistoryOpen(false);
     clearTimeout(resultTimer);
     cancelSearch();
     audio.stopCues();
@@ -240,6 +243,7 @@
   }
 
   function loadMatch() {
+    setHistoryOpen(false);
     clearTimeout(resultTimer);
     cancelSearch();
     $('dialog').close();
@@ -421,15 +425,8 @@
     const line = status(ragnarThinking);
     if (statusNode.textContent !== line) statusNode.textContent = line;
     statusNode.classList.toggle('alert', game.isCheck() && !result && !lesson?.solved);
-    $('captures').replaceChildren();
-    if (!lesson) {
-      for (const move of played.filter(m => m.color === 'w' && m.captured)) {
-        const image = document.createElement('i');
-        image.className = 'sprite b' + move.captured;
-        image.title = locale.names[move.captured];
-        $('captures').append(image);
-      }
-    }
+    renderCaptures();
+    renderHistory();
     const contact = board.render(game, {
       selected, options, last: played.at(-1), hint: hint?.revealed ? hint.move : null, animate, names: locale.names, t,
       target: lesson && !lesson.solved && lesson.index === 0 ? puzzle()[1].slice(2, 4) : null
@@ -592,6 +589,7 @@
   }
 
   function startGrimmTrial() {
+    setHistoryOpen(false);
     cancelSearch();
     $('dialog').close();
     enterStage();
@@ -847,28 +845,120 @@
     if (free()) action(t('chooseOpponent'), showDuel, 'link');
   }
 
-  function history() {
-    modal(t('log'), '<p>' + (free() ? t('freeMatch') : floorName(state.floor)) +
-      ' · ' + t('versus', { rival: rival().name }) + '</p>');
-    if (!played.length) {
-      $('modal').insertAdjacentHTML('beforeend', '<p>' + t('firstMove') + '</p>');
-    } else {
-      const table = document.createElement('table');
-      table.innerHTML = '<thead><tr><th>' + t('moveNumber') + '</th><th>' + t('white') + '</th><th>' + t('black') + '</th></tr></thead>';
-      const body = table.createTBody();
-      for (let i = 0; i < played.length; i += 2) {
-        const row = body.insertRow();
-        for (const text of [i / 2 + 1, played[i].san, played[i + 1]?.san || '…']) {
-          row.insertCell().textContent = text;
+  function renderCaptures() {
+    const taken = { w: {}, b: {} };
+    for (const { color, captured } of played) {
+      if (captured) taken[color][captured] = (taken[color][captured] || 0) + 1;
+    }
+
+    let balance = 0;
+    if (!lesson && !trial) {
+      for (const rank of game.board()) {
+        for (const piece of rank) {
+          if (piece) balance += (piece.color === 'w' ? 1 : -1) * pieceValues[piece.type];
         }
       }
-      $('modal').append(table);
-      const notation = document.createElement('p');
-      notation.className = 'notation';
-      notation.textContent = t('notation');
-      $('modal').append(notation);
     }
-    action(t('backToBoard'), dismiss);
+
+    for (const color of ['w', 'b']) {
+      const row = $(color + '-captures');
+      row.hidden = !!lesson;
+      if (row.hidden) continue;
+      const pieces = row.querySelector('.capture-pieces');
+      const opponent = color === 'w' ? 'b' : 'w';
+      const counts = Object.entries(taken[color]).sort(([a], [b]) => pieceValues[b] - pieceValues[a] || a.localeCompare(b));
+      const key = state.language + JSON.stringify(counts);
+      if (pieces.dataset.counts !== key) {
+        pieces.dataset.counts = key;
+        pieces.replaceChildren();
+        for (const [type, count] of counts) {
+          const label = locale.names[type] + (count > 1 ? ' ×' + count : '');
+          const group = document.createElement('span');
+          group.className = 'captured-piece';
+          group.title = label;
+          group.setAttribute('role', 'img');
+          group.setAttribute('aria-label', label);
+          const sprite = document.createElement('i');
+          sprite.className = 'sprite ' + opponent + type;
+          sprite.setAttribute('aria-hidden', 'true');
+          group.append(sprite);
+          if (count > 1) {
+            const amount = document.createElement('span');
+            amount.textContent = '×' + count;
+            amount.setAttribute('aria-hidden', 'true');
+            group.append(amount);
+          }
+          pieces.append(group);
+        }
+      }
+      row.querySelector('.capture-empty').hidden = counts.length > 0;
+      const advantage = row.querySelector('.material-ahead');
+      const points = color === 'w' ? balance : -balance;
+      advantage.hidden = points <= 0;
+      if (points > 0) {
+        const label = t('materialLead', { points });
+        advantage.textContent = '+' + points;
+        advantage.title = label;
+        advantage.setAttribute('aria-label', label);
+      }
+    }
+  }
+
+  function renderHistory(follow = false) {
+    if ($('match-history').hidden) return;
+    const body = $('history-moves');
+    const scroll = $('history-scroll');
+    const atBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 28;
+    const notation = played.map(move => move.san).join(' ');
+    const changed = body.dataset.moves !== notation;
+    if (changed) {
+      body.dataset.moves = notation;
+      body.replaceChildren();
+      for (let index = 0; index < played.length; index += 2) {
+        const row = body.insertRow();
+        const number = document.createElement('th');
+        number.scope = 'row';
+        number.textContent = index / 2 + 1;
+        row.append(number);
+        for (let offset = 0; offset < 2; offset++) {
+          const cell = row.insertCell();
+          cell.textContent = played[index + offset]?.san || '…';
+          if (index + offset === played.length - 1) {
+            cell.className = 'latest-move';
+            cell.setAttribute('aria-current', 'true');
+          }
+        }
+      }
+      const hasMoves = played.length > 0;
+      $('history-first').hidden = hasMoves;
+      scroll.hidden = !hasMoves;
+      $('history-notation').hidden = !hasMoves;
+    }
+    if (follow || (changed && atBottom)) scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  function setHistoryOpen(open) {
+    const panel = $('match-history');
+    if (panel.hidden === !open) return;
+    const hadFocus = panel.contains(document.activeElement);
+    const white = $('w-captures');
+    const black = $('b-captures');
+    panel.hidden = !open;
+    $('log').setAttribute('aria-expanded', String(open));
+    if (open) {
+      $('history-captures').append(white, black);
+      renderHistory(true);
+      $('history-close').focus({ preventScroll: true });
+      if (getComputedStyle(panel).position !== 'fixed') panel.scrollIntoView({ block: 'end' });
+    } else {
+      $('white-capture-slot').append(white);
+      $('black-capture-slot').append(black);
+      if (hadFocus) $('log').focus({ preventScroll: true });
+    }
+  }
+
+  function toggleHistory() {
+    if (!$('tools').hidden) setHistoryOpen($('match-history').hidden);
   }
 
   function showLessons() {
@@ -901,6 +991,7 @@
     $('feedback').classList.toggle('error', !!key && !hintNote && !lesson.solved);
   }
   function startLesson(index, step) {
+    setHistoryOpen(false);
     cancelSearch();
     $('dialog').close();
     const cameFromMenu = enterStage();
@@ -954,7 +1045,8 @@
   $('tower').onclick = showTower;
   $('return').onclick = returnToMatch;
   $('skip-trial').onclick = finishTrial;
-  $('log').onclick = history;
+  $('log').onclick = toggleHistory;
+  $('history-close').onclick = () => setHistoryOpen(false);
   $('hint').onclick = suggest;
   $('undo').onclick = undo;
   $('close').onclick = dismiss;
@@ -969,7 +1061,12 @@
         || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.code === 'KeyH') suggest();
     if (e.code === 'KeyU') undo();
+    if (e.code === 'KeyL') toggleHistory();
     if (e.key === 'Escape') {
+      if (!$('match-history').hidden) {
+        setHistoryOpen(false);
+        return;
+      }
       if (hall.dismissNote()) return;
       cancelSearch();
       clearSelection();

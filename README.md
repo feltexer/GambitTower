@@ -22,10 +22,12 @@ Select a piece and its destination or drag the piece. Dots mark open destination
 | --- | --- |
 | Lantern or H | Ask for advice, then press again to show the move in a match or Grimm’s Trial. In a lesson, reveal the move immediately. |
 | Back arrow or U | Undo your last move and the bot’s reply |
-| Scroll | Open the game history and notation legend |
+| Scroll icon or L | Open the live move history, captured pieces and notation guide |
 | Flag | Open the resignation confirmation |
 | Tab, arrow keys, Enter or Space | Focus the board, navigate and select squares |
-| Esc | Clear the selection or close a dialog |
+| Esc | Close a dialog or move history, or clear the board selection |
+
+The move history opens beside the board on wide screens and below it on smaller screens. Captures are grouped by piece for each side. The material lead is calculated from the pieces on the board, including promoted pieces.
 
 Game moves, completed lessons, trial completion or skip, language, and sound use the browser’s local storage under `gambit-tower-v1`. Existing saves with a retired language setting open in English. If storage is blocked, progress lasts until the page closes. Opening a copy from a different path may use a different save.
 

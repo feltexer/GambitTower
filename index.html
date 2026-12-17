@@ -154,13 +154,32 @@
 
     <aside class="player">
       <div class="portrait"><img id="chip-portrait" alt="Chip the Chihuahua in a red cloak" src="assets/chip.png"></div>
-      <div><strong data-text="chip">Chip</strong><small data-text="youWhite">You · White</small><div id="captures"></div></div>
+      <div>
+        <strong data-text="chip">Chip</strong>
+        <small data-text="youWhite">You · White</small>
+        <div id="white-capture-slot" class="capture-slot">
+          <div id="w-captures" class="capture-row" hidden>
+            <span class="capture-side" data-text="white">White</span>
+            <span class="capture-empty" data-text="noCaptures">None</span>
+            <div class="capture-pieces"></div>
+            <span class="material-ahead" role="img" hidden></span>
+          </div>
+        </div>
+      </div>
     </aside>
     <div id="actions">
+      <div id="black-capture-slot" class="capture-slot">
+        <div id="b-captures" class="capture-row" hidden>
+          <span class="capture-side" data-text="black">Black</span>
+          <span class="capture-empty" data-text="noCaptures">None</span>
+          <div class="capture-pieces"></div>
+          <span class="material-ahead" role="img" hidden></span>
+        </div>
+      </div>
       <button class="metal lit" id="hint" title="Hint (H)"><svg><use href="#i-hint"/></svg><span id="hint-label" data-text="hint">Hint</span></button>
       <div id="tools">
         <button class="metal square" id="undo" data-label="undo" aria-label="Undo move" title="Undo move (U)"><svg><use href="#i-undo"/></svg></button>
-        <button class="metal square" id="log" data-label="log" aria-label="Move history" title="Move history"><svg><use href="#i-log"/></svg></button>
+        <button class="metal square" id="log" type="button" data-label="log" aria-label="Move history" title="Move history (L)" aria-controls="match-history" aria-expanded="false" aria-keyshortcuts="L"><svg aria-hidden="true"><use href="#i-log"/></svg></button>
         <button class="metal square" id="resign" data-label="resign" aria-label="Resign" title="Resign"><svg><use href="#i-flag"/></svg></button>
       </div>
       <button class="metal" id="return" data-text="backToMatch" hidden>Back to game</button>
@@ -169,6 +188,26 @@
     </div>
     <div class="turn"><span class="rule"></span><span id="status" role="status"></span><span class="rule"></span></div>
   </main>
+  <aside id="match-history" aria-labelledby="history-title" hidden>
+    <div class="history-heading">
+      <h2 id="history-title" data-text="log">Move history</h2>
+      <button class="metal square" id="history-close" type="button" data-label="close" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div id="history-captures" role="group" aria-labelledby="captures-title">
+      <h3 id="captures-title" data-text="capturedPieces">Captured pieces</h3>
+    </div>
+    <p id="history-first" data-text="firstMove">Make the first move as White.</p>
+    <div id="history-scroll" role="region" aria-labelledby="history-title" tabindex="0" hidden>
+      <table class="history-table">
+        <thead><tr><th scope="col" data-text="moveNumber">No.</th><th scope="col" data-text="white">White</th><th scope="col" data-text="black">Black</th></tr></thead>
+        <tbody id="history-moves"></tbody>
+      </table>
+    </div>
+    <details id="history-notation" hidden>
+      <summary data-text="notationGuide">Notation guide</summary>
+      <p class="notation" data-text="notation"></p>
+    </details>
+  </aside>
   <div id="notice" role="status" hidden></div>
   <noscript>Enable JavaScript in your browser to play.<br><span lang="uk">Щоб грати, увімкніть JavaScript у браузері.</span></noscript>
   <dialog id="dialog" aria-labelledby="modal-heading">

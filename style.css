@@ -259,11 +259,28 @@ header button { pointer-events: auto }
 }
 .portrait::before { top: -7px }
 .portrait img { border-radius: 50%; width: 100%; height: 100%; object-fit: cover; border: 1px solid #e8ba6a }
-#captures { display: flex; gap: 0; flex-wrap: wrap; max-width: 7vw; padding-left: 4px }
-#captures i { width: 19px; margin: 3px 0 0 -6px; filter: drop-shadow(0 0 1px #edc887) }
+.capture-row, .capture-pieces { display: flex; align-items: center; flex-wrap: wrap; gap: .22em }
+.capture-side { color: var(--gold); min-width: 2.85em }
+.capture-empty { color: var(--muted) }
+.capture-pieces:empty { display: none }
+.captured-piece {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  color: #ebcf9f;
+  font-size: .79em;
+}
+.captured-piece .sprite { width: 1.34rem; filter: drop-shadow(0 0 1px #edc887) }
+.material-ahead { color: #ffdb91; font-weight: bold; font-variant-numeric: tabular-nums }
+.capture-slot { font-size: .82em }
+.capture-slot:not(:has(.capture-row:not([hidden]) :is(.captured-piece, .material-ahead:not([hidden])))) { display: none }
+.capture-slot :is(.capture-side, .capture-empty) { display: none }
+.player .capture-slot { margin-top: .22em; max-width: 13vw }
+#actions .capture-slot { max-width: calc(3 * var(--control) + 1.2em) }
 #actions { right: var(--side); flex-direction: column; gap: .63em; width: max-content }
 #actions > button { width: 100% }
 #tools { gap: .6em }
+#log[aria-expanded="true"] { border-color: #efc479; color: #ffdd9e }
 #resign:enabled:hover svg { color: #ff806c }
 .turn {
   position: absolute;
@@ -648,10 +665,52 @@ dialog[open] { animation: reveal .19s ease-out }
 #curriculum { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem }
 #curriculum .sprite { flex: none; width: 2.46em }
 #curriculum .choice { gap: .33rem }
-table { width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums }
-td, th { padding: .23em; border-bottom: 1px solid #facc8030 }
-td:first-child, th { color: var(--gold) }
-.notation { font-size: .86em; margin-top: 1.2em; white-space: pre-line }
+#match-history {
+  --control: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+  width: min(100%, 38rem);
+  margin-inline: auto;
+  padding: .75rem max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  border: 1px solid #957043;
+  color: var(--ivory);
+  background: linear-gradient(150deg,#231815,#120d0b 82%);
+  box-shadow: inset 0 0 0 3px #100a07, 0 6px 24px #000b;
+  font-size: .98rem;
+  animation: reveal .19s ease-out;
+}
+.history-heading { display: flex; align-items: center; justify-content: space-between; gap: .4rem }
+.history-heading h2 { color: var(--gold); font-size: 1.07rem; line-height: 1.15 }
+#history-captures {
+  display: grid;
+  gap: .2rem;
+  padding-block: .4rem;
+  border-block: 1px solid #facc8030;
+}
+#captures-title { margin: 0; color: var(--muted); font-size: .85em; font-weight: normal }
+#history-scroll { min-height: 0; max-height: 36dvh; overflow: auto; overscroll-behavior: contain }
+.history-table { width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums; text-align: center }
+.history-table :is(td, th) { padding: .18em .15em; border-bottom: 1px solid #facc8030 }
+.history-table th { color: var(--gold); font-weight: normal }
+.history-table thead th { position: sticky; top: 0; background: #1d1410 }
+.history-table .latest-move { color: #ffe1a0; background: #86612b46 }
+#history-first { color: var(--muted) }
+#history-notation summary { color: var(--gold); cursor: pointer }
+.notation { font-size: .86em; margin-top: .35rem; white-space: pre-line }
+@media (min-width: 1000px) and (min-height: 570px) and (min-aspect-ratio: 3/2) {
+  #match-history {
+    position: fixed;
+    z-index: 3;
+    top: 35%;
+    bottom: 23%;
+    right: clamp(22px, 3.5vw, 112px);
+    width: min(17vw, 280px);
+    padding: .63rem;
+    overflow: auto;
+  }
+  #history-scroll { flex: 1 1 auto; max-height: none }
+}
 
 /* Keep the board large, with tools below it for narrow screens. */
 @media (min-aspect-ratio: 2/1) {
@@ -668,7 +727,7 @@ td:first-child, th { color: var(--gold) }
 @media (max-aspect-ratio: 7/5) {
   #board { --ratio: .88; width: 60vw; height: min(50%, 50vw) }
   .player { flex-direction: column; text-align: center; gap: .7em }
-  #captures { max-width: 13vw; justify-content: center }
+  .player .capture-row { justify-content: center }
   #stage { --side: 2.5vw }
   #speech { left: auto; right: 3%; width: 31%; padding: .8em 1em }
   #actions { font-size: 14px }
@@ -732,7 +791,7 @@ td:first-child, th { color: var(--gold) }
   .player, #actions { height: 10%; bottom: .7%; flex-direction: row }
   .player { text-align: left; gap: .8em }
   .portrait { width: clamp(48px, 7.3vh, 90px) }
-  #captures { display: none }
+  .capture-slot { display: none }
   #actions { gap: .47em }
   #tools { gap: .47em }
   #actions .metal { font-size: clamp(14px, 1.9vh, 19px); padding: .5em .7em }
@@ -830,7 +889,7 @@ td:first-child, th { color: var(--gold) }
   #actions, .player { bottom: 2%; height: 8%; flex-direction: row }
   #actions > button { width: auto }
   .portrait { width: 42px }
-  .player small, #captures { display: none }
+  .player small, .capture-slot { display: none }
 }
 
 /* Title screen */
