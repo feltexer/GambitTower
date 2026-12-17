@@ -62,6 +62,7 @@
   }
 
   const state = restore();
+  const historyWindow = window.createHistoryWindow($('match-history'));
   const free = () => state.mode === 'free';
   const match = () => free() ? state.free : state.floors[state.floor];
   const enemy = () => free() ? state.free.enemy : state.floor;
@@ -106,6 +107,8 @@
     $('undo').title = t('undo') + ' (U)';
     $('log').title = t('log') + ' (L)';
     $('history-close').title = t('close');
+    $('history-move').title = t('moveHistory');
+    $('history-resize').title = t('resizeHistory');
     $('speech-close').title = t('dismissQuote');
     $('close').title = t('close');
     $('hall-note-close').title = t('close');
@@ -994,10 +997,12 @@
     $('log').setAttribute('aria-expanded', String(open));
     if (open) {
       $('history-captures').append(white, black);
+      historyWindow.open();
       renderHistory(true);
       $('history-close').focus({ preventScroll: true });
       if (getComputedStyle(panel).position !== 'fixed') panel.scrollIntoView({ block: 'end' });
     } else {
+      historyWindow.close();
       $('white-capture-slot').append(white);
       $('black-capture-slot').append(black);
       if (hadFocus) $('log').focus({ preventScroll: true });

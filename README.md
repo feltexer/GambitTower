@@ -29,7 +29,7 @@ Select a piece and its destination or drag the piece. Dots mark open destination
 
 Use **Tower map** above the board to see your tower progress. Close a Ragnar remark with its × button. His next remark and hints appear when available.
 
-The move history opens beside the board on wide screens and below it on smaller screens. Captures are grouped by piece for each side. The material lead is calculated from the pieces on the board, including promoted pieces.
+The move history opens beside the board on wide screens and below it on smaller screens. Drag its heading to move the window, or drag the lower-right grip to resize it. Focus the move or resize grip and use the arrow keys for keyboard control; hold Shift for larger steps. The browser remembers its position and size separately from game progress. Use Reset window to restore the automatic layout. The window stays within the visible screen when the browser is resized. Captures are grouped by piece for each side. The material lead is calculated from the pieces on the board, including promoted pieces.
 
 Game moves, completed lessons, trial completion or skip, language, and sound use the browser’s local storage under `gambit-tower-v1`. Existing saves with a retired language setting open in English. If storage is blocked, progress lasts until the page closes. Opening a copy from a different path may use a different save.
 
