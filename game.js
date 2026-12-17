@@ -18,7 +18,7 @@
   const emptyMatch = () => ({ moves: [], resigned: false });
   const cleanStart = () => ({
     mode: 'tower', floor: 0, wins: 0, floors: rivals.map(emptyMatch),
-    free: { ...emptyMatch(), enemy: 0, level: 0 }, completed: [],
+    free: { ...emptyMatch(), enemy: 0, level: 0 }, friend: { ...emptyMatch(), hall: 0 }, completed: [],
     sound: true, volume: 100, language: defaultLanguage, boardView: 'perspective', coordinates: true,
     grimmTrialSeen: false
   });
@@ -27,12 +27,19 @@
     try {
       const data = JSON.parse(localStorage.getItem(storageKey));
       const validIndex = i => Number.isInteger(i) && i >= 0 && i < rivals.length;
-      if (data && ['tower', 'free'].includes(data.mode) && validIndex(data.floor)
+      if (data && ['tower', 'free', 'friend'].includes(data.mode) && validIndex(data.floor)
           && validIndex(data.free.enemy) && validIndex(data.free.level)
           && Number.isInteger(data.wins) && data.wins >= data.floor && data.wins <= rivals.length
           && Array.isArray(data.completed) && Array.isArray(data.floors)
           && data.floors.length === rivals.length && [...data.floors, data.free].every(m => Array.isArray(m.moves))) {
         data.completed = lessons.map((_, i) => i).filter(i => data.completed.includes(i));
+        // Saves from before two-player games have no friend game. A friend game stores who resigned.
+        const friend = data.friend;
+        data.friend = friend && Array.isArray(friend.moves) ? {
+          moves: friend.moves,
+          resigned: ['w', 'b'].includes(friend.resigned) ? friend.resigned : false,
+          hall: validIndex(friend.hall) ? friend.hall : 0
+        } : { ...emptyMatch(), hall: 0 };
         data.language = supports(data.language) ? data.language : defaultLanguage;
         data.boardView = data.boardView === 'flat' ? 'flat' : 'perspective';
         data.coordinates = data.coordinates !== false;
@@ -73,17 +80,26 @@
   }));
   let historyTrigger;
   const free = () => state.mode === 'free';
-  const match = () => free() ? state.free : state.floors[state.floor];
-  const enemy = () => free() ? state.free.enemy : state.floor;
+  const friend = () => state.mode === 'friend';
+  const tower = () => state.mode === 'tower';
+  // Two people share the device: both colours are played here, and no bot replies.
+  const duo = () => friend() && !lesson && !trial;
+  const match = () => free() ? state.free : friend() ? state.friend : state.floors[state.floor];
+  const enemy = () => free() ? state.free.enemy : friend() ? state.friend.hall : state.floor;
   const rival = () => locale.rivals[enemy()];
   const taunts = () => locale.lines[level()];
   const floorName = index => t('floor', { floor: roman[index] });
-  const level = () => free() ? state.free.level : state.floor;
+  const level = () => free() ? state.free.level : friend() ? 0 : state.floor;
+  const colorName = color => t(color === 'w' ? 'white' : 'black');
   const board = window.createBoard(select);
   board.setView(state.boardView);
   board.setCoordinates(state.coordinates);
   let game, played, selected, options, hint, result, lesson, trial, pending;
   let thinkingHint = false;
+  // In a friend game the board turns to the next player shortly after each move.
+  let turning = false;
+  let turnTimer;
+  let turnRun = 0;
   let lastReply = 0;
   let dismissedReply = null;
   const volumeLevel = () => state.sound ? state.volume / 100 : 0;
@@ -165,6 +181,17 @@
     return {};
   }
 
+  function friendMatchSummary() {
+    const stored = state.friend;
+    if (!stored.moves.length && !stored.resigned) return {};
+    try {
+      const { position } = replayMatch(stored);
+      return { turn: position.turn(), ended: outcome(position, stored)?.title };
+    } catch {
+      return {};
+    }
+  }
+
   function campaignButton() {
     if (state.wins === rivals.length) return [t('returnTower'), t('summit')];
     const index = campaignFloor();
@@ -185,6 +212,10 @@
     const [title, subtitle] = campaignButton();
     $('home-campaign-title').textContent = title;
     $('home-floor').textContent = subtitle;
+
+    const { turn: friendTurn, ended: friendEnded } = friendMatchSummary();
+    $('home-friend-status').textContent = friendEnded ? t(friendEnded)
+      : friendTurn ? t('resume') + ' · ' + t(friendTurn === 'w' ? 'whiteToMove' : 'blackToMove') : t('friendChoice');
 
     const done = state.completed.length;
     const total = lessons.length;
@@ -224,6 +255,7 @@
     setHistoryOpen(false);
     clearTimeout(resultTimer);
     cancelSearch();
+    stopTurn();
     audio.stopCues();
     audio.setOnBoard(false);
     hall.show(null);
@@ -247,6 +279,35 @@
     pending?.abort();
     pending = null;
     thinkingHint = false;
+  }
+
+  function stopTurn() {
+    clearTimeout(turnTimer);
+    turnRun++;
+    turning = false;
+    board.setOrientation(board.orientation()); // Stops a turn that is already fading.
+  }
+
+  // Show the side to move at the bottom. A finished game shows the winner, or after a draw the side that moved last.
+  function placeBoard() {
+    stopTurn();
+    const bottom = !duo() ? 'w' : result ? result.winner ?? (game.turn() === 'w' ? 'b' : 'w') : game.turn();
+    board.setOrientation(bottom);
+  }
+
+  // Wait until the move has landed, then turn the board to the player whose move it is.
+  function turnBoard(delay = 0) {
+    stopTurn();
+    const side = game.turn();
+    if (!duo() || result || board.orientation() === side) return;
+    const run = turnRun;
+    turning = true;
+    turnTimer = setTimeout(async () => {
+      await board.setOrientation(side, true);
+      if (run !== turnRun) return;
+      turning = false;
+      render();
+    }, delay * 1000);
   }
 
   function replayMatch(stored) {
@@ -280,12 +341,22 @@
     $('painting').style.backgroundImage = 'url("assets/' + rivals[enemy()] + '.png")';
     lastReply = 0;
     dismissedReply = null;
+    result = outcome(game, match());
+    placeBoard();
     afterMove();
     if (cameFromMenu) focusBoard();
   }
 
   function outcome(position, stored) {
-    if (stored.resigned) return { win: false, title: 'resigned', cause: 'botWin' };
+    if (stored === state.friend) {
+      // Here a resignation records the colour that resigned, and the other colour wins.
+      const winner = stored.resigned ? (stored.resigned === 'w' ? 'b' : 'w')
+        : position.isCheckmate() ? (position.turn() === 'w' ? 'b' : 'w') : null;
+      if (winner) {
+        return { win: false, winner, title: winner === 'w' ? 'whiteWins' : 'blackWins',
+          cause: stored.resigned ? (stored.resigned === 'w' ? 'whiteResigned' : 'blackResigned') : 'friendMate' };
+      }
+    } else if (stored.resigned) return { win: false, title: 'resigned', cause: 'botWin' };
     if (position.isCheckmate()) {
       const win = position.turn() === 'b';
       return { win, title: win ? 'victory' : 'defeat', cause: win ? 'rivalDefeat' : 'botWin' };
@@ -300,13 +371,14 @@
 
   function afterMove(animate) {
     result = outcome(game, match());
-    if (result?.win && !free() && state.wins <= state.floor) {
+    if (result?.win && tower() && state.wins <= state.floor) {
       state.wins = state.floor + 1;
       towerLightPending = true;
     }
     save();
     if (!result && game.turn() === 'w') lastReply = played.length;
     const contact = render(animate);
+    if (duo()) turnBoard(animate ? contact + .45 : 0);
     if (!result) startOpponent();
     else if (animate && result.win && rivals[enemy()] === 'stag' && !reducedMotion.matches) {
       // Let the final portrait settle before the result covers it.
@@ -349,25 +421,40 @@
     if (lesson) return t(lesson.solved ? 'correct' : 'yourTurn');
     if (result) return t(result.title);
     if (ragnarThinking) return t(game.isCheck() ? 'ragnarInCheck' : 'ragnarThinking');
-    if (game.turn() === 'b') return t(trial ? 'trialWaiting' : game.isCheck() ? 'theirCheck' : 'theirTurn');
+    const twoPlayers = duo();
+    if (!twoPlayers && game.turn() === 'b') return t(trial ? 'trialWaiting' : game.isCheck() ? 'theirCheck' : 'theirTurn');
     if (thinkingHint) return t('searching');
     if (hint?.revealed) {
       const { from, to, piece, promotion } = hint.move;
       return locale.names[piece] + '  ' + from + ' → ' + to + (promotion ? ' · ' + locale.names[promotion] : '');
     }
+    if (twoPlayers) {
+      const side = game.turn() === 'w' ? 'white' : 'black';
+      return t(side + (game.isCheck() ? 'InCheck' : 'ToMove'));
+    }
     return t(game.isCheck() ? 'yourCheck' : 'yourTurn');
   }
 
   function explainHint(move) {
-    if (move.san.endsWith('#')) return t('hintMate');
+    // These hints name Black as the opponent, so a friend game uses wording that suits either side.
+    const advise = (key, values) => {
+      const shared = 'friend' + key[0].toUpperCase() + key.slice(1);
+      return t(duo() && Object.hasOwn(locale.ui, shared) ? shared : key, values);
+    };
+    const white = move.color === 'w';
+    if (move.san.endsWith('#')) return advise('hintMate');
     if (move.promotion) return t('hintPromotion', { piece: locale.names[move.promotion] });
     if (move.isKingsideCastle() || move.isQueensideCastle()) return t('hintCastle');
     if (game.isCheck()) return t(move.captured ? 'hintAnswerCapture' : 'hintEscape');
     if (move.san.endsWith('+')) return t('hintCheck');
-    if (move.captured) return t('hintCapture', { piece: locale.names[move.captured] });
-    if (played.length < 14 && move.piece === 'p' && ['d4', 'e4'].includes(move.to)) return t('hintCenter');
-    if (played.length < 14 && ['b', 'n'].includes(move.piece) && move.from[1] === '1') return t('hintDevelop');
-    return t('hintGeneral');
+    if (move.captured) return advise('hintCapture', { piece: locale.names[move.captured] });
+    if (played.length < 14 && move.piece === 'p' && (white ? ['d4', 'e4'] : ['d5', 'e5']).includes(move.to)) {
+      return t('hintCenter');
+    }
+    if (played.length < 14 && ['b', 'n'].includes(move.piece) && move.from[1] === (white ? '1' : '8')) {
+      return advise('hintDevelop');
+    }
+    return advise('hintGeneral');
   }
 
   function reactToMove(move, contact, guardianKey) {
@@ -390,7 +477,11 @@
     const practicing = learning || trialActive;
     const guardianKey = learning ? null : trialActive ? rivals[0] : rivals[enemy()];
     const solved = lesson?.solved || trialSolved();
-    const ragnarThinking = guardianKey === 'wolf' && !result && game.turn() === 'b' && Boolean(pending);
+    const twoPlayers = duo();
+    // The colour that may move now, and the colour shown at the bottom of the board.
+    const player = twoPlayers ? game.turn() : 'w';
+    const bottom = twoPlayers ? board.orientation() : 'w';
+    const ragnarThinking = guardianKey === 'wolf' && !twoPlayers && !result && game.turn() === 'b' && Boolean(pending);
     hall.show(guardianKey);
     guardian.show(guardianKey);
     guardian.setThinking(ragnarThinking);
@@ -410,16 +501,17 @@
       $('mastery').value = lesson.step + Number(lesson.solved);
     }
     const tip = !practicing && !!hint;
-    $('floor').textContent = trialActive ? t('grimmTrial') : free() ? t('freeMatch')
+    $('floor').textContent = trialActive ? t('grimmTrial') : free() ? t('freeMatch') : friend() ? t('friendMatch')
       : t('floorOf', { floor: roman[state.floor], total: roman.at(-1) });
-    $('rival').textContent = trialActive ? locale.rivals[0].name : rival().name;
+    // In a friend game the guardian only watches, so Chip gives the advice.
+    $('rival').textContent = trialActive ? locale.rivals[0].name : twoPlayers ? t('chip') : rival().name;
     $('strength').textContent = locale.levels[level()];
-    const quote = learning ? '' : trialActive ? trialLine() : opponentLine();
+    const quote = learning || twoPlayers ? '' : trialActive ? trialLine() : opponentLine();
     const showQuote = !tip && Boolean(quote) && (Boolean(result) || dismissedReply !== replyPly());
     const quoteNode = $('quote');
     quoteNode.hidden = !showQuote;
     if (quoteNode.textContent !== quote) quoteNode.textContent = quote;
-    $('strength').hidden = tip || trialActive;
+    $('strength').hidden = tip || trialActive || twoPlayers;
     $('speech-close').hidden = Boolean(result) || !showQuote;
     const advice = $('advice');
     const adviceLine = tip ? explainHint(hint.move) : '';
@@ -441,7 +533,7 @@
     if ($('hint-label').textContent !== hintLabel) $('hint-label').textContent = hintLabel;
     hintButton.title = hintLabel + ' (H)';
     hintButton.hidden = !!result || solved;
-    hintButton.disabled = game.turn() !== 'w';
+    hintButton.disabled = game.turn() !== player;
     hintButton.setAttribute('aria-disabled', String(hintButton.disabled || thinkingHint));
     $('undo').disabled = !played.length || !!result;
     $('advance').hidden = !solved && !result;
@@ -450,16 +542,18 @@
     const line = status(ragnarThinking);
     if (statusNode.textContent !== line) statusNode.textContent = line;
     statusNode.classList.toggle('alert', game.isCheck() && !result && !lesson?.solved);
-    renderPlayerState();
+    stage.classList.toggle('friend-match', twoPlayers);
+    $('board').setAttribute('aria-label', t(bottom === 'w' ? 'board' : 'boardBlack'));
+    renderPlayerState(twoPlayers, bottom);
     renderHistory();
     const contact = board.render(game, {
       selected, options, last: played.at(-1), hint: hint?.revealed ? hint.move : null, animate, names: locale.names, t,
-      target: lesson && !lesson.solved && lesson.index === 0 ? puzzle()[1].slice(2, 4) : null
+      target: lesson && !lesson.solved && lesson.index === 0 ? puzzle()[1].slice(2, 4) : null, player
     });
-    renderCaptures(animate, contact);
+    renderCaptures(animate, contact, bottom);
     guardian.setDefeated(Boolean(result?.win), animate ? contact : 0);
     if (animate) {
-      if (guardianKey) reactToMove(animate, contact, guardianKey);
+      if (guardianKey && !twoPlayers) reactToMove(animate, contact, guardianKey);
       const file = 'abcdefgh'.indexOf(animate.to[0]);
       const pan = (file - 3.5) * .075;
       audio.play(animate.captured ? 'capture' : 'move', {
@@ -467,7 +561,7 @@
         pan,
         piece: animate.promotion ?? animate.piece
       });
-      if (solved || result?.win) audio.play('success', { delay: contact + .12 });
+      if (solved || result?.win || result?.winner) audio.play('success', { delay: contact + .12 });
     }
     return contact;
   }
@@ -503,14 +597,15 @@
     options = game.moves({ square: sq, verbose: true });
   }
   function select(sq, from) {
-    if (result || lesson?.solved || trialSolved() || game.turn() !== 'w' || $('dialog').open) return;
+    const side = duo() ? game.turn() : 'w';
+    if (result || lesson?.solved || trialSolved() || game.turn() !== side || turning || $('dialog').open) return;
     cancelSearch();
     const practicing = !!(lesson || trial);
-    if (from && game.get(from)?.color === 'w') {
+    if (from && game.get(from)?.color === side) {
       if (practicing) hint = null;
       choose(from);
     }
-    if (game.get(sq)?.color === 'w') {
+    if (game.get(sq)?.color === side) {
       if (selected === sq) clearSelection({ keepHint: !practicing });
       else {
         if (practicing && hint?.move.from !== sq) hint = null;
@@ -528,7 +623,7 @@
       if (move) return play(move);
       if (lesson) lesson.feedback = selected ? 'illegal' : 'chooseWhite';
       else if (trial) trialFeedback(selected ? 'illegal' : 'chooseWhite', true);
-      else if (!selected) notify('chooseToSee');
+      else if (!selected) notify(duo() ? 'choosePiece' : 'chooseToSee');
       else if (!options.length) notify('noMoves');
     }
     render();
@@ -540,15 +635,17 @@
     guardian.clearReaction();
     hall.gust();
     clearSelection();
+    // Against the bot, take back the bot's reply too. With a friend, take back one move.
     do {
       game.undo();
       played.pop();
       match().moves.pop();
-    } while (game.turn() === 'b' && played.length);
+    } while (!duo() && game.turn() === 'b' && played.length);
     lastReply = 0;
     dismissedReply = null;
     save();
     render();
+    turnBoard();
   }
 
   async function search(forHint) {
@@ -579,7 +676,7 @@
     else play(move);
   }
   function startOpponent() {
-    if ($('stage').hidden || lesson || result || $('dialog').open || pending || game.turn() !== 'b') return;
+    if ($('stage').hidden || lesson || duo() || result || $('dialog').open || pending || game.turn() !== 'b') return;
     if (trial) replyInTrial();
     else search(false);
   }
@@ -595,7 +692,7 @@
     render();
   }
   function suggest() {
-    if (game.turn() !== 'w' || result || lesson?.solved || trialSolved() || thinkingHint) return;
+    if ((!duo() && game.turn() !== 'w') || turning || result || lesson?.solved || trialSolved() || thinkingHint) return;
     if (trial) {
       const isCapture = played.length > 0;
       const reveal = trial.hintUsed;
@@ -624,6 +721,7 @@
     lesson = null;
     result = null;
     trial = { hintUsed: false, feedback: null, error: false };
+    placeBoard();
     clearSelection();
     game = new Chess(grimmTrial.fen);
     played = [];
@@ -677,8 +775,8 @@
   }
 
   function returnToMatch() {
-    if (free()) loadMatch();
-    else openFloor(state.floor);
+    if (tower()) openFloor(state.floor);
+    else loadMatch();
   }
 
   function modal(title, body, kind = '') {
@@ -748,10 +846,13 @@
   }
 
   function confirmResignation() {
-    modal(t('confirmResign'), '<p>' + t('resignDetails') + '</p>');
+    // With a friend, the player whose move it is resigns.
+    const side = duo() ? game.turn() : null;
+    const details = side ? (side === 'w' ? 'whiteResignDetails' : 'blackResignDetails') : 'resignDetails';
+    modal(t('confirmResign'), '<p>' + t(details) + '</p>');
     action(t('keepPlaying'), dismiss);
     action(t('resign'), () => {
-      match().resigned = true;
+      match().resigned = side ?? true;
       clearSelection();
       afterMove();
     }, 'link resign-action');
@@ -887,9 +988,47 @@
     if (free()) action(t('returnTower'), () => openFloor(state.floor), 'link');
   }
 
+  function showFriend() {
+    let hall = state.friend.hall;
+    modal(t('vsFriend'), '<p>' + t('friendIntro') + '</p>' +
+      '<div class="eyebrow">' + t('hallChoice') + '</div><div class="picks" id="halls"></div>', 'duel');
+    function refresh() {
+      Array.from($('halls').children).forEach((item, i) => item.setAttribute('aria-pressed', String(i === hall)));
+    }
+    locale.rivals.forEach((room, i) => {
+      const option = action(room.hall, () => { hall = i; refresh(); }, 'choice');
+      const art = document.createElement('i');
+      art.style.backgroundImage = 'url("assets/' + rivals[i] + '.png")';
+      option.prepend(art);
+      $('halls').append(option);
+    });
+    refresh();
+    function start() {
+      state.mode = 'friend';
+      state.friend = { ...emptyMatch(), hall };
+      loadMatch();
+    }
+    const { turn, ended } = friendMatchSummary();
+    const ongoing = Boolean(turn) && !ended;
+    action(t('startMatch'), () => {
+      if (!ongoing) return start();
+      modal(t('newMatch'), '<p>' + t('replaceFriendMatch') + '</p>');
+      action(t('startOver'), start);
+      action(t('back'), showFriend, 'link');
+    });
+    if (ongoing) {
+      action(t('resume') + ' · ' + t(turn === 'w' ? 'whiteToMove' : 'blackToMove'), () => {
+        state.mode = 'friend';
+        state.friend.hall = hall;
+        loadMatch();
+      }, 'link');
+    }
+    if (friend()) action(t('returnTower'), () => openFloor(state.floor), 'link');
+  }
+
   function showResult() {
-    const summit = !free() && result.win && state.floor === rivals.length - 1;
-    const next = !free() && result.win && !summit;
+    const summit = tower() && result.win && state.floor === rivals.length - 1;
+    const next = tower() && result.win && !summit;
     const title = t(summit ? 'summit' : result.title);
     let message = resultMessage();
     if (summit) message += ' ' + t('summitMessage');
@@ -903,14 +1042,21 @@
     }, next || summit ? 'link' : 'metal lit');
     action(t('viewBoard'), dismiss, 'link');
     if (free()) action(t('chooseOpponent'), showDuel, 'link');
+    if (friend()) action(t('changeHall'), showFriend, 'link');
   }
 
-  function renderPlayerState() {
+  // Chip plays against a guardian. In a friend game the card shows the colour at the bottom of the board.
+  function renderPlayerState(twoPlayers, bottom) {
     let mode = 'waiting';
-    if (result?.win) mode = 'victory';
+    if (result?.win || result?.winner === bottom) mode = 'victory';
     else if (lesson?.solved || trialSolved()) mode = 'complete';
-    else if (!result && game.turn() === 'w') mode = game.isCheck() ? 'check' : 'ready';
+    else if (!result && game.turn() === bottom) mode = game.isCheck() ? 'check' : 'ready';
     $('player-card').dataset.playerState = mode;
+    $('chip-portrait').hidden = twoPlayers;
+    $('side-portrait').hidden = !twoPlayers;
+    $('side-portrait').className = 'sprite ' + bottom + 'k';
+    $('player-name').textContent = twoPlayers ? colorName(bottom) : t('chip');
+    $('player-role').textContent = twoPlayers ? t('playerNumber', { number: bottom === 'w' ? 1 : 2 }) : t('youWhite');
   }
 
   function renderMaterialGuide() {
@@ -934,7 +1080,15 @@
     }
   }
 
-  function renderCaptures(animate, contact = 0) {
+  function renderCaptures(animate, contact = 0, bottom = 'w') {
+    // The player card holds the captures of the colour at the bottom, the controls hold the other colour.
+    const top = bottom === 'w' ? 'b' : 'w';
+    const [ownRow] = captureRows[bottom];
+    const [otherRow] = captureRows[top];
+    if (ownRow.parentElement !== $('player-capture-slot')) {
+      $('player-capture-slot').append(ownRow);
+      $('rival-capture-slot').append(otherRow);
+    }
     const taken = { w: {}, b: {} };
     for (const { color, captured } of played) {
       if (captured) taken[color][captured] = (taken[color][captured] || 0) + 1;
@@ -1006,7 +1160,7 @@
         }
         row.querySelector('.capture-empty').hidden = counts.length > 0;
         const advantage = row.querySelector('.material-ahead');
-        advantage.hidden = !!trial || (color === 'w' ? !hasCaptures && balance === 0 : points <= 0);
+        advantage.hidden = !!trial || (color === bottom ? !hasCaptures && balance === 0 : points <= 0);
         advantage.dataset.balance = points > 0 ? 'ahead' : points < 0 ? 'behind' : 'level';
         advantage.querySelector('.material-value').textContent = signed;
         const label = t('materialBalance', { points: signed });
@@ -1114,6 +1268,7 @@
     lesson = { index, step, solved: false, feedback: null };
     trial = null;
     result = null;
+    placeBoard();
     played = [];
     game = new Chess(puzzle()[0]);
     render();
@@ -1153,6 +1308,7 @@
     focusBoard();
   };
   $('home-duel').onclick = showDuel;
+  $('home-friend').onclick = showFriend;
   $('home-map').onclick = showTower;
   $('tower').onclick = showTower;
   $('return').onclick = returnToMatch;

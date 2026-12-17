@@ -14,6 +14,12 @@ window.createBoard = function createBoard(onSquare) {
   let focus = 'e2';
   let drag = null;
   let shownHint = null;
+  // The colour at the bottom of the board, and the colour whose pieces can be dragged.
+  let orientation = 'w';
+  let order = squares;
+  let side = 'w';
+  let fade = null, fadeTimer, finishTurn = null;
+  box.dataset.side = side;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   paintGrain();
 
@@ -46,9 +52,9 @@ window.createBoard = function createBoard(onSquare) {
     box.style.setProperty('--board-grain', 'url("' + grain.toDataURL() + '")');
   }
 
-  function addCoordinates(side, values) {
+  function addCoordinates(kind, values) {
     const rail = document.createElement('div');
-    rail.className = 'coordinate-rail ' + side;
+    rail.className = 'coordinate-rail ' + kind;
     rail.setAttribute('aria-hidden', 'true');
     for (const value of values) {
       const label = document.createElement('span');
@@ -56,10 +62,11 @@ window.createBoard = function createBoard(onSquare) {
       rail.append(label);
     }
     plane.append(rail);
+    return rail;
   }
 
-  addCoordinates('coordinate-files', 'abcdefgh');
-  addCoordinates('coordinate-ranks', '87654321');
+  const fileRail = addCoordinates('coordinate-files', 'abcdefgh');
+  const rankRail = addCoordinates('coordinate-ranks', '87654321');
   for (const corner of ['nw', 'ne', 'sw', 'se']) {
     const ornament = document.createElement('i');
     ornament.className = 'corner ' + corner;
@@ -107,14 +114,63 @@ window.createBoard = function createBoard(onSquare) {
     const area = box.getBoundingClientRect();
     const cell = cells.get(sq).getBoundingClientRect();
     const flat = box.classList.contains('flat');
-    const rank = Number(sq[1]);
-    const heightRatio = 1.29 - .14 * (8 - rank) / 7;
+    // Count rows from the near edge so that a turned board keeps its depth.
+    const row = orientation === 'w' ? Number(sq[1]) : 9 - Number(sq[1]);
+    const heightRatio = 1.29 - .14 * (8 - row) / 7;
     const size = flat ? Math.min(cell.width, cell.height) * .86 : Math.min(cell.width * .97, cell.height * heightRatio);
     const base = flat ? .93 : .86;
     node.style.left = (cell.left + cell.width / 2 - area.left) + 'px';
     node.style.top = (cell.top + cell.height * base - area.top) + 'px';
     node.style.width = size + 'px';
-    node.style.zIndex = 9 - rank;
+    node.style.zIndex = 9 - row;
+  }
+
+  function orient(color) {
+    if (color === orientation) return;
+    cancelDrag();
+    // A move animation starts from the old layout, so let it land before the squares move.
+    for (const animation of layer.getAnimations({ subtree: true })) animation.finish();
+    orientation = color;
+    order = color === 'w' ? squares : [...squares].reverse();
+    // Reordering the squares moves them in the document, which would drop keyboard focus.
+    const focused = grid.contains(document.activeElement);
+    grid.append(...order.map(sq => cells.get(sq)));
+    if (focused) cells.get(focus).focus({ preventScroll: true });
+    const files = color === 'w' ? 'abcdefgh' : 'hgfedcba';
+    [...fileRail.children].forEach((label, i) => { label.textContent = files[i]; });
+    [...rankRail.children].forEach((label, i) => { label.textContent = color === 'w' ? 8 - i : i + 1; });
+    project();
+  }
+
+  function stopFade() {
+    clearTimeout(fadeTimer);
+    fade?.cancel();
+    fade = null;
+    finishTurn?.();
+    finishTurn = null;
+  }
+
+  // Put a colour at the bottom. With animate, the board fades out, turns and fades back in.
+  // Timers drive the turn, so it completes even when the page draws no frames.
+  function setOrientation(color, animate = false) {
+    stopFade();
+    if (color === orientation) return Promise.resolve();
+    if (!animate || reducedMotion.matches || !box.getClientRects().length) {
+      orient(color);
+      return Promise.resolve();
+    }
+    const fadeOut = 170, fadeIn = 240;
+    return new Promise(resolve => {
+      finishTurn = resolve;
+      fade = box.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .985 }],
+        { duration: fadeOut, easing: 'ease-in', fill: 'forwards' });
+      fadeTimer = setTimeout(() => {
+        orient(color);
+        fade.cancel();
+        fade = box.animate([{ opacity: 0, scale: .985 }, { opacity: 1, scale: 1 }], { duration: fadeIn, easing: 'ease-out' });
+        fadeTimer = setTimeout(stopFade, fadeIn);
+      }, fadeOut);
+    });
   }
 
   function paintHintArrow() {
@@ -175,8 +231,10 @@ window.createBoard = function createBoard(onSquare) {
     arrowInk.fill();
   }
 
-  function render(game, { selected, options, last, hint, target, animate, names, t }) {
+  function render(game, { selected, options, last, hint, target, animate, names, t, player = 'w' }) {
     cancelDrag();
+    side = player;
+    box.dataset.side = side;
     box.classList.toggle('has-selection', Boolean(selected));
     const checked = game.isCheck() ? game.turn() : null;
     const origin = animate && figures.get(animate.from)?.getBoundingClientRect();
@@ -266,7 +324,7 @@ window.createBoard = function createBoard(onSquare) {
     if (!drag.ghost) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
       const node = figures.get(drag.from);
-      if (!node?.dataset.key.startsWith('w')) return;
+      if (!node?.dataset.key.startsWith(side)) return;
       drag.ghost = node.firstChild.cloneNode();
       drag.ghost.classList.add('ghost');
       drag.ghost.style.width = node.style.width;
@@ -294,15 +352,17 @@ window.createBoard = function createBoard(onSquare) {
     const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key];
     if (!delta) return;
     e.preventDefault();
-    const i = squares.indexOf(focus);
+    const i = order.indexOf(focus);
     if ((i % 8 === 0 && delta === -1) || (i % 8 === 7 && delta === 1)) return;
-    cells.get(squares[i + delta])?.focus();
+    cells.get(order[i + delta])?.focus();
   });
   new ResizeObserver(project).observe(box);
   project();
   return {
     render,
     setView,
+    setOrientation,
+    orientation: () => orientation,
     setCoordinates(visible) {
       box.classList.toggle('coordinates-hidden', !visible);
     }
