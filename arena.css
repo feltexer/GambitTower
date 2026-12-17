@@ -210,10 +210,31 @@
 #stage.friend-match {
   --room-width: min(100vw, 152dvh);
   --painting-height: calc(var(--room-width) / 2);
-  --hall-panorama-top: -1.6dvh;
-  --tavern-table-edge: calc(var(--hall-panorama-top) + var(--painting-height) * .55);
+  --hall-panorama-top: max(-1.6dvh, calc(max(172px, 29dvh) - var(--painting-height) * .39));
+  display: grid;
+  grid-template: auto auto 1fr / minmax(0, 1fr);
   background: radial-gradient(ellipse at 50% 49%, #301c11, #0e0907 76%);
 }
+.friend-match header {
+  position: relative;
+  inset: auto;
+  grid-row: 1;
+  margin-inline: var(--side);
+}
+.friend-match #speech {
+  position: relative;
+  inset: auto;
+  grid-row: 2;
+  align-self: start;
+  justify-self: end;
+  width: min(calc(100% - 2 * var(--side)), clamp(304px, 32vw, 515px));
+  margin: 10px var(--side) 8px;
+  padding: .6em 1em;
+  transform: none;
+  overflow-wrap: anywhere;
+  font-size: clamp(14px, 2.2dvh, 23px);
+}
+.friend-match #speech::before { display: none }
 #stage.friend-match #painting {
   --table-top: calc(var(--hall-panorama-top) + var(--painting-height) * .66);
   --table-scale: calc(100% / .34);
@@ -321,21 +342,74 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
   .friend-intro #modal p { text-align: left }
   .tavern-preview { width: 100%; margin: 0 }
 }
-@media (aspect-ratio > 7/5) and (min-width: 641px) {
-  .friend-match #speech { top: max(86px, 19%) }
-}
-@media (max-aspect-ratio: 7/5), (max-width: 640px) {
+@media (max-aspect-ratio: 7/5), (max-width: 720px) {
   #stage.friend-match {
     --room-width: max(106vw, 410px);
-    --hall-panorama-top: clamp(50px, 7vh, 85px);
+    --hall-panorama-top: 0px;
+    --tavern-board-width: min(90vw, max(45dvh, 244px), 580px);
+    height: auto;
+    min-height: 100dvh;
+    grid-template:
+      auto calc(var(--painting-height) * .65) auto minmax(min-content, 1fr) auto auto
+      / minmax(0, 1fr) auto;
   }
-}
-@media (max-aspect-ratio: 11/10), (max-width: 720px) and (min-height: 550px), (max-width: 640px) and (max-height: 549px) {
+  .friend-match :is(header, #speech, #board, .turn) { grid-column: 1 / -1 }
+  .friend-match :is(.room, #tavern-scene) {
+    grid-column: 1 / -1;
+    grid-row: 2 / -1;
+  }
   .friend-match #speech {
-    top: calc(var(--tavern-table-edge) + clamp(42px, 8dvh, 92px));
-    width: min(91%, 480px);
+    grid-row: 3;
+    justify-self: center;
+    width: min(calc(100% - 2 * var(--side)), 480px);
+    margin: 6px 0 0;
+    padding: .6em .9em;
+    font-size: clamp(14px, 1.94dvh, 20px);
+    text-align: center;
     background: linear-gradient(115deg, #241713f5, #1d110def);
   }
+  .friend-match #speech .speaker { justify-content: center }
+  .friend-match #speech-close:not([hidden]) + .speaker { padding-inline: 1.55em }
+  .friend-match :is(#board, .turn, #player-card, #actions) {
+    position: relative;
+    inset: auto;
+    transform: none;
+  }
+  .friend-match #board {
+    grid-row: 4;
+    align-self: center;
+    justify-self: center;
+    width: var(--tavern-board-width);
+    height: calc(var(--tavern-board-width) * .85);
+    margin-block: 20px 10px;
+  }
+  .friend-match #board.flat { height: var(--tavern-board-width) }
+  .friend-match .turn {
+    grid-row: 5;
+    justify-self: center;
+    height: auto;
+    max-width: calc(100% - 2 * var(--side));
+    margin-bottom: 12px;
+    text-align: center;
+    white-space: normal;
+  }
+  .friend-match :is(#player-card, #actions) {
+    grid-row: 6;
+    align-self: center;
+    width: auto;
+    height: auto;
+    margin-bottom: 10px;
+  }
+  .friend-match #player-card { grid-column: 1; margin-inline: var(--side) 6px }
+  .friend-match #actions {
+    grid-column: 2;
+    max-width: min(64vw, 410px);
+    margin-inline-end: var(--side);
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .friend-match #actions > button { width: auto }
 }
 @media (prefers-reduced-motion: reduce) {
   .friend-match #surface::after { animation: none }
