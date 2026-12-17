@@ -66,20 +66,21 @@ window.createHall = function createHall({ audio, translate }) {
     tell(dark ? 'hallDimmed' : 'hallLit');
   });
 
-  function closeBook() {
-    setNote(false, true);
+  function closeBook(restoreFocus) {
+    setNote(false, restoreFocus);
     sound('bookClose');
   }
 
-  book.addEventListener('click', () => {
-    if (bookOpen) closeBook();
+  book.addEventListener('click', event => {
+    const keyboard = event.detail === 0;
+    if (bookOpen) closeBook(keyboard);
     else {
-      setNote(true, true);
+      setNote(true, keyboard);
       sound('bookOpen');
     }
   });
 
-  close.addEventListener('click', closeBook);
+  close.addEventListener('click', event => closeBook(event.detail === 0));
 
   skull.addEventListener('click', () => {
     if (echoing) return;
@@ -93,7 +94,7 @@ window.createHall = function createHall({ audio, translate }) {
 
   function dismissNote() {
     if (root.hidden || !bookOpen) return false;
-    closeBook();
+    closeBook(true);
     return true;
   }
 

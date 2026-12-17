@@ -75,7 +75,7 @@
   let game, played, selected, options, hint, result, lesson, trial, pending;
   let thinkingHint = false;
   let lastReply = 0;
-  let dismissedRagnarReply = null;
+  let dismissedReply = null;
   const volumeLevel = () => state.sound ? state.volume / 100 : 0;
   const audio = window.createTowerAudio(volumeLevel());
   const hall = window.createHall({ audio, translate: t });
@@ -266,7 +266,7 @@
     }
     $('painting').style.backgroundImage = 'url("assets/' + rivals[enemy()] + '.png")';
     lastReply = 0;
-    dismissedRagnarReply = null;
+    dismissedReply = null;
     afterMove();
     if (cameFromMenu) focusBoard();
   }
@@ -325,6 +325,10 @@
     if (trialSolved()) return t('trialSuccessLine');
     if (game.turn() === 'b') return t('trialReplyLine');
     return t(played.length ? 'trialCaptureLine' : 'trialForkLine');
+  }
+
+  function replyPly() {
+    return trial ? played.length : lastReply;
   }
 
   function status(ragnarThinking) {
@@ -399,23 +403,23 @@
     $('rival').textContent = trialActive ? locale.rivals[0].name : rival().name;
     $('strength').textContent = locale.levels[level()];
     const quote = learning ? '' : trialActive ? trialLine() : opponentLine();
-    const dismissible = guardianKey === 'wolf' && !result && Boolean(quote);
-    const showQuote = !tip && Boolean(quote) && (!dismissible || dismissedRagnarReply !== lastReply);
+    const showQuote = !tip && Boolean(quote) && (Boolean(result) || dismissedReply !== replyPly());
     const quoteNode = $('quote');
     quoteNode.hidden = !showQuote;
     if (quoteNode.textContent !== quote) quoteNode.textContent = quote;
     $('strength').hidden = tip || trialActive;
-    $('speech-close').hidden = !dismissible || !showQuote;
+    $('speech-close').hidden = Boolean(result) || !showQuote;
     const advice = $('advice');
     const adviceLine = tip ? explainHint(hint.move) : '';
     advice.hidden = !tip;
     if (advice.textContent !== adviceLine) advice.textContent = adviceLine;
-    $('trial-feedback').hidden = !trial?.feedback;
-    if (trial?.feedback) {
+    const showTrialFeedback = Boolean(trial?.feedback);
+    $('trial-feedback').hidden = !showTrialFeedback;
+    if (showTrialFeedback) {
       $('trial-feedback').textContent = t(trial.feedback);
       $('trial-feedback').classList.toggle('error', trial.error);
     }
-    $('speech').hidden = learning || (!tip && !showQuote);
+    $('speech').hidden = learning || (!tip && !showQuote && !showTrialFeedback);
     $('match-menu').hidden = practicing || !!result;
     $('tools').hidden = practicing;
     $('return').hidden = !learning;
@@ -529,7 +533,7 @@
       match().moves.pop();
     } while (game.turn() === 'b' && played.length);
     lastReply = 0;
-    dismissedRagnarReply = null;
+    dismissedReply = null;
     save();
     render();
   }
@@ -610,6 +614,7 @@
     clearSelection();
     game = new Chess(grimmTrial.fen);
     played = [];
+    dismissedReply = null;
     $('painting').style.backgroundImage = 'url("assets/' + rivals[0] + '.png")';
     render();
     focusBoard();
@@ -1062,7 +1067,7 @@
   };
   $('match-menu').onclick = showMatchMenu;
   $('speech-close').onclick = () => {
-    dismissedRagnarReply = lastReply;
+    dismissedReply = replyPly();
     render();
     focusBoard();
   };
