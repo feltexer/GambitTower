@@ -7,7 +7,7 @@
   overflow: hidden;
   white-space: nowrap;
 }
-#moonlit-hall {
+#hall-scene {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -61,10 +61,10 @@
   transition: opacity .24s ease;
 }
 .dimmed .candle-light { opacity: 0 }
-#stage:has(#moonlit-hall:not([hidden])) #dust { opacity: .46 }
+#stage:has(#hall-scene:not([hidden])) #dust { opacity: .46 }
 
 /* Cool the candlelit parts of the painting and the extended tabletop. */
-#stage:has(#moonlit-hall:not([hidden])) :is(#painting, .painting-table)::before {
+#stage:has(#hall-scene:not([hidden])) :is(#painting, .painting-table)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -87,9 +87,9 @@
     radial-gradient(ellipse 23% 60% at 14% 24%, #000 35%, transparent 100%),
     radial-gradient(ellipse 22% 62% at 88% 24%, #000 35%, transparent 100%);
 }
-#stage:has(#moonlit-hall.dimmed) :is(#painting, .painting-table)::before { opacity: 1 }
+#stage:has(#hall-scene.dimmed) :is(#painting, .painting-table)::before { opacity: 1 }
 
-#stage:has(#moonlit-hall:not([hidden])) #surface::after {
+#stage:has(#hall-scene:not([hidden])) #surface::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -100,7 +100,7 @@
     radial-gradient(ellipse at right 32%, #ffad6121, transparent 49%);
   transition: opacity .24s ease;
 }
-#stage:has(#moonlit-hall.dimmed) #surface::after { opacity: 0 }
+#stage:has(#hall-scene.dimmed) #surface::after { opacity: 0 }
 
 .candle-smoke {
   position: absolute;
@@ -186,12 +186,12 @@
 
 /* Fit the illustrated props on narrow screens so their hit areas stay on the props. */
 @media (max-aspect-ratio: 7/5), (max-width: 640px) {
-  #stage:has(#moonlit-hall:not([hidden])) {
+  #stage:has(#hall-scene:not([hidden])) {
     --room-width: 104%;
     --painting-height: clamp(32%, 64vw, 64%);
     --hall-panorama-top: clamp(43px, 8vh, 85px);
   }
-  #stage:has(#moonlit-hall:not([hidden])) #painting {
+  #stage:has(#hall-scene:not([hidden])) #painting {
     --table-top: calc(var(--hall-panorama-top) + var(--painting-height) * .54);
     --table-scale: 216%;
     --table-fade: 44%;

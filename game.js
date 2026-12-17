@@ -78,7 +78,7 @@
   let dismissedRagnarReply = null;
   const volumeLevel = () => state.sound ? state.volume / 100 : 0;
   const audio = window.createTowerAudio(volumeLevel());
-  const hall = window.createMoonlitHall({ audio, translate: t });
+  const hall = window.createHall({ audio, translate: t });
   const cover = window.createCoverMotion($('cover-motion'), document.querySelector('.home-art'));
   const guardian = window.createGuardianMotion($('guardian-motion'));
   let towerLightPending = false;
@@ -213,7 +213,7 @@
     cancelSearch();
     audio.stopCues();
     audio.setOnBoard(false);
-    hall.setVisible(false);
+    hall.show(null);
     guardian.show(null);
     $('notice').hidden = true;
     renderHome();
@@ -374,7 +374,7 @@
     const guardianKey = learning ? null : trialActive ? rivals[0] : rivals[enemy()];
     const solved = lesson?.solved || trialSolved();
     const ragnarThinking = guardianKey === 'wolf' && !result && game.turn() === 'b' && Boolean(pending);
-    hall.setVisible(!practicing && guardianKey === 'wolf');
+    hall.show(guardianKey);
     guardian.show(guardianKey);
     guardian.setThinking(ragnarThinking);
     const stage = $('stage');

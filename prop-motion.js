@@ -4,7 +4,7 @@ window.createHallMotion = function createHallMotion(canvas) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return { show() {}, hide() {}, candles() {}, book() {}, skull() {}, clearSkull() {}, gust() {} };
 
-  // Coordinates use the original 1774 × 887 painting. Only these small areas move.
+  // All three 1774 × 887 paintings share the same candle, book and skull placement.
   const wicks = [
     { x: 69, y: 337, flame: 24, reach: 51, width: 14 },
     { x: 121, y: 223, flame: 34, reach: 66, width: 18 },
@@ -14,16 +14,15 @@ window.createHallMotion = function createHallMotion(canvas) {
     { x: 1498, y: 458, flame: 30, reach: 68, width: 16 },
     { x: 1704, y: 471, flame: 40, reach: 79, width: 18 }
   ];
-  const image = new Image();
+  const paintings = new Map();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const stage = canvas.closest('main');
   const radius = Math.PI * 2;
   const lightFade = .24;
   const bookLanding = .36;
   const bookDustDuration = .72;
-  let loaded = false, started = false, visible = false, frame;
+  let image, patches, frame;
   let lastFrame = -Infinity;
-  let patches = [];
   let lit = true, flameFrom = 1, flameChanged = -Infinity, gustAt = Infinity;
   let bookStarted = -Infinity;
   let skullStarted = -Infinity, moon = false;
@@ -277,10 +276,10 @@ window.createHallMotion = function createHallMotion(canvas) {
   }
 
   function requestFrame() {
-    if (!visible || !loaded || document.hidden || frame !== undefined) return;
+    if (!patches || document.hidden || frame !== undefined) return;
     frame = requestAnimationFrame(stamp => {
       frame = undefined;
-      if (!visible || document.hidden) return;
+      if (!patches || document.hidden) return;
       const time = stamp / 1000;
       const moving = !reduced.matches && (
         lit || time - flameChanged < 1.48 || time - bookStarted < bookLanding + bookDustDuration || time - skullStarted < 1.8
@@ -291,34 +290,34 @@ window.createHallMotion = function createHallMotion(canvas) {
   }
 
   function wake() {
-    if (!visible || !loaded) return;
     lastFrame = -Infinity;
     requestFrame();
   }
 
-  image.addEventListener('load', () => {
+  function preparePainting() {
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
     patches = wicks.map(cleanFlame);
-    loaded = true;
-    if (visible) {
-      stage.classList.add('live-props');
-      wake();
-    }
-  });
-
-  function show() {
-    visible = true;
-    if (loaded) stage.classList.add('live-props');
-    if (!started) {
-      started = true;
-      image.src = 'assets/wolf.png';
-    }
+    stage.classList.add('live-props');
     wake();
   }
 
+  function show(guardian) {
+    if (!paintings.has(guardian)) {
+      const painting = new Image();
+      painting.addEventListener('load', () => {
+        if (image === painting && !patches) preparePainting();
+      }, { once: true });
+      painting.src = 'assets/' + guardian + '.png';
+      paintings.set(guardian, painting);
+    }
+    image = paintings.get(guardian);
+    if (image.complete && image.naturalWidth) preparePainting();
+  }
+
   function hide() {
-    visible = false;
+    image = undefined;
+    patches = undefined;
     stage.classList.remove('live-props');
     if (frame !== undefined) cancelAnimationFrame(frame);
     frame = undefined;
@@ -347,7 +346,7 @@ window.createHallMotion = function createHallMotion(canvas) {
       wake();
     },
     book() {
-      if (!loaded || reduced.matches) return 0;
+      if (!patches || reduced.matches) return 0;
       const now = performance.now() / 1000;
       if (now - bookStarted >= bookLanding) bookStarted = now;
       wake();

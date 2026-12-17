@@ -1,8 +1,8 @@
 'use strict';
 
-window.createMoonlitHall = function createMoonlitHall({ audio, translate }) {
+window.createHall = function createHall({ audio, translate }) {
   const { play: sound } = audio;
-  const root = document.getElementById('moonlit-hall');
+  const root = document.getElementById('hall-scene');
   const candles = document.getElementById('hall-candles');
   const book = document.getElementById('hall-book');
   const skull = document.getElementById('hall-skull');
@@ -11,6 +11,7 @@ window.createMoonlitHall = function createMoonlitHall({ audio, translate }) {
   const feedback = document.getElementById('hall-feedback');
   const motion = window.createHallMotion(document.getElementById('hall-motion'));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let guardian = null;
   let dark = false;
   let bookOpen = false;
   let noteTimer;
@@ -96,30 +97,27 @@ window.createMoonlitHall = function createMoonlitHall({ audio, translate }) {
     return true;
   }
 
-  function setVisible(visible) {
-    if (visible === !root.hidden) return;
-    root.hidden = !visible;
-    audio.setHall(visible);
-    if (visible) {
-      motion.show();
-      return;
+  function show(next) {
+    if (next === guardian) return;
+    if (guardian) {
+      motion.hide();
+      setNote(false);
+      dark = false;
+      root.classList.remove('dimmed');
+      candles.setAttribute('aria-pressed', 'false');
+      clearEcho();
+      message = null;
+      feedback.textContent = '';
     }
-    motion.hide();
-    clearTimeout(noteTimer);
-    bookOpen = false;
-    note.hidden = true;
-    book.setAttribute('aria-expanded', 'false');
-    dark = false;
-    root.classList.remove('dimmed');
-    candles.setAttribute('aria-pressed', 'false');
-    clearEcho();
-    message = null;
-    feedback.textContent = '';
+    guardian = next;
+    root.hidden = !next;
+    audio.setHall(next === 'wolf');
+    if (next) motion.show(next);
   }
 
   function updateLanguage() {
     feedback.textContent = message ? translate(message) : '';
   }
 
-  return { setVisible, updateLanguage, dismissNote, gust: motion.gust };
+  return { show, updateLanguage, dismissNote, gust: motion.gust };
 };
