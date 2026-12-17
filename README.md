@@ -14,7 +14,7 @@ Open **Settings** with the gear in the main menu or at the board to choose a lan
 - **Grimm’s Trial.** This optional warm-up appears before the first tower game. Give check and attack the rook with one knight move. After Grimm responds, take his rook. Ask for a hint twice to reveal the move. You can skip the trial or replay it from the tower map.
 - **Lessons.** Start with First steps if you are new to chess. Each of the 11 lessons has two puzzles and allows retries. You can resume an open lesson from the main menu until you close the page.
 - **Play the bot.** Choose any guardian and difficulty. Free play keeps its own game. Wins in this mode leave your tower progress as it is.
-- **Play a friend.** Two players take turns on one device. Choose a hall to play in. After each move the board turns so that the player to move sits at the bottom. Either player can ask for a hint, Undo takes back one move, and Resign ends the game for the player to move. The friend game is saved apart from the tower and free play.
+- **Play a friend.** Two players share a table at the Copper Oak, where Rowan the innkeeper keeps you company. Touch the mug to stir the spiced cider or ring the bell to hear from Rowan. Both work with Tab and Enter. After each move the board turns so that the player to move sits at the bottom. Either player can ask for a hint, Undo takes back one move, and Resign ends the game for the player to move. The friend game is saved apart from the tower and free play.
 - **Explore the halls.** Click the candles, books or skull in any guardian's hall to discover their reactions. They also work with Tab and Enter. Each hall uses its own painting for the moving parts.
 
 Select a piece and its destination or drag the piece. Dots mark open destinations and rings mark captures. To castle, move the king two squares. When a pawn promotes, choose the new piece.
@@ -40,11 +40,11 @@ Game moves, completed lessons, trial completion or skip, language, and sound use
 
 - `index.html` and `style.css` lay out the scenes and menus.
 - `board.js` projects the board, draws the hint arrow and grain, animates the pieces, and turns the board for the player to move in a friend game.
-- `arena.js` and `arena.css` connect the halls’ props to input and sound. `prop-motion.js` animates the candle flames, upper book and skull jaw using the original painting.
+- `arena.js` and `arena.css` connect the halls’ and tavern’s props to input and sound. `prop-motion.js` animates the candle flames, upper book and skull jaw using the original painting.
 - `scene-motion.js` animates the cover and guardian portraits from the original paintings. Grimm reacts to his first check, Ragnar leans toward the board while he thinks and reacts when you capture his queen, and the Bone King’s eyes fade when you checkmate him. The browser’s reduced-motion preference uses still poses.
 - `content.js` holds positions and solutions for the lessons and Grimm’s Trial. Mate puzzles accept any mate.
 - `locales/` holds English and Ukrainian text for the interface, dialogue and exercises.
-- `audio.js` plays the original Chip's Lantern theme in the main menu and Tower Vigil at the board. The sound controls in Settings apply to the music, effects and room ambience. Rerender the loops with `python tools/render_menu_score.py assets/chip-lantern.wav` or `python tools/render_score.py assets/tower-vigil.wav`.
+- `audio.js` plays Chip's Lantern in the menu, Tower Vigil in the guardian halls and Seat by the Hearth at the Copper Oak. The sound controls in Settings apply to music, effects and room ambience. Rerender the tavern's arrangement of the menu theme with `python tools/render_tavern_score.py assets/seat-by-the-hearth.wav`. The other scores use `tools/render_menu_score.py` and `tools/render_score.py`.
 - `game.js` manages scenes, games, saves and dialogs.
 - `bot.js` runs offline. Easy sometimes picks a random legal move. Medium searches up to two plies. Hard searches up to four within its time budget. These levels have no measured ratings.
 - [ART.md](ART.md) lists the artwork and image generation prompts.

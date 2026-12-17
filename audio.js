@@ -10,10 +10,15 @@ window.createTowerAudio = function createTowerAudio(volume) {
   const brass = [[1, .45, .34], [2.01, .19, .20], [2.74, .11, .13], [4.23, .07, .065], [5.47, .04, .035]];
   const pieceWeight = { p: 0, n: .36, b: .44, r: .64, q: .86, k: 1 };
 
-  let context, master, room, ambience, ambienceBuffer;
-  let menuScore, boardScore;
-  let inHall = false;
-  let onBoard = false;
+  const scorePaths = {
+    menu: 'assets/chip-lantern.wav',
+    tower: 'assets/tower-vigil.wav',
+    tavern: 'assets/seat-by-the-hearth.wav'
+  };
+  const scores = new Map();
+  const ambienceBuffers = new Map();
+  let context, master, room, ambience;
+  let scene = 'menu';
   const voices = new Map();
 
   const random = (min, max) => min + Math.random() * (max - min);
@@ -115,6 +120,22 @@ window.createTowerAudio = function createTowerAudio(volume) {
       texture(out, 0, 1.45, 115, 1250, .48, .38);
       resonance(out, .09, brass, 146.83, .20, .14);
       resonance(out, .28, brass, 220, .115, .19);
+    } },
+    tavernMug: { length: .84, send: .22, pan: -.49, takes: 3, render(out) {
+      texture(out, 0, .30, 190, 1600, .42, .22);
+      texture(out, .17, .27, 540, 3100, .25, .18);
+      for (let i = 0; i < 6; i++) {
+        const frequency = random(320, 570);
+        resonance(out, .08 + i * .042, [[frequency, 1, .017]], 1, .047, .004);
+      }
+      resonance(out, .35, [[496, .57, .025], [862, .44, .016], [1253, .21, .011]], 1, .24);
+      woodenTap(out, .36, .12, .84);
+    } },
+    tavernBell: { length: 1.62, send: .35, pan: .48, takes: 2, render(out) {
+      const modes = [[1, .53, .42], [1.71, .21, .25], [2.41, .12, .12], [3.77, .05, .06]];
+      texture(out, 0, .021, 680, 3700, .18, .05);
+      resonance(out, .012, modes, 692, .34, .002);
+      resonance(out, .068, modes, 702, .083, .003);
     } },
     ragnarGrowl: { length: .66, send: .32, takes: 2, render(out) {
       // A low, voiced rumble with uneven breath through the teeth.
@@ -230,42 +251,56 @@ window.createTowerAudio = function createTowerAudio(volume) {
     voices.clear();
   }
 
-  function updateAmbience() {
-    const wanted = volume > 0 && inHall && !document.hidden;
-    if (wanted && !ambience && open()) {
-      if (!ambienceBuffer) {
-        ambienceBuffer = context.createBuffer(1, rate * 6, rate);
-        const samples = ambienceBuffer.getChannelData(0);
-        for (let i = 0; i < samples.length; i++) samples[i] = bipolar();
+  function makeAmbience(hearth) {
+    const seconds = hearth ? 13 : 6;
+    const buffer = context.createBuffer(1, rate * seconds, rate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = bipolar() * (hearth ? .065 : 1);
+    if (hearth) {
+      for (let at = .14; at < seconds - .22; at += random(.075, .52)) {
+        texture(samples, at, random(.016, .12), 160, random(950, 3400), random(.12, .41), .045);
       }
+    }
+    return buffer;
+  }
 
-      const source = context.createBufferSource();
-      source.buffer = ambienceBuffer;
-      source.loop = true;
-
-      // A steady band of air through the window, with the low rumble and hiss rolled off.
-      const windowAir = context.createBiquadFilter();
-      windowAir.type = 'bandpass';
-      windowAir.frequency.value = 620;
-      windowAir.Q.value = 1.25;
-
-      const gain = context.createGain();
-      gain.gain.value = 0;
-      source.connect(windowAir).connect(gain).connect(master);
-      source.onended = () => {
-        source.disconnect();
-        windowAir.disconnect();
-        gain.disconnect();
-      };
-      source.start(0, random(0, ambienceBuffer.duration));
-      gain.gain.setTargetAtTime(.007, context.currentTime, .35);
-      ambience = { source, gain };
-    } else if (!wanted && ambience) {
+  function updateAmbience() {
+    const wantsRoom = scene === 'wolf' || scene === 'tavern';
+    const wanted = volume > 0 && wantsRoom && !document.hidden ? scene : null;
+    if (ambience && ambience.scene !== wanted) {
       const { source, gain } = ambience;
       const now = context.currentTime;
       gain.gain.setTargetAtTime(0, now, .11);
       source.stop(now + .65);
       ambience = null;
+    }
+    if (wanted && !ambience && open()) {
+      const hearth = wanted === 'tavern';
+      if (!ambienceBuffers.has(wanted)) ambienceBuffers.set(wanted, makeAmbience(hearth));
+
+      const source = context.createBufferSource();
+      source.buffer = ambienceBuffers.get(wanted);
+      source.loop = true;
+
+      const filter = context.createBiquadFilter();
+      filter.type = hearth ? 'lowpass' : 'bandpass';
+      filter.frequency.value = hearth ? 1450 : 620;
+      filter.Q.value = hearth ? .66 : 1.25;
+
+      const gain = context.createGain();
+      gain.gain.value = 0;
+      const stereo = context.createStereoPanner();
+      stereo.pan.value = hearth ? -.58 : 0;
+      source.connect(filter).connect(stereo).connect(gain).connect(master);
+      source.onended = () => {
+        source.disconnect();
+        filter.disconnect();
+        stereo.disconnect();
+        gain.disconnect();
+      };
+      source.start(0, random(0, source.buffer.duration));
+      gain.gain.setTargetAtTime(hearth ? .11 : .007, context.currentTime, .35);
+      ambience = { scene: wanted, source, gain };
     }
   }
 
@@ -277,24 +312,23 @@ window.createTowerAudio = function createTowerAudio(volume) {
     return track;
   }
 
+  const scoreKey = () => scene === 'menu' || scene === 'tavern' ? scene : 'tower';
+
   function updateScore() {
-    const active = onBoard ? boardScore : menuScore;
-    const inactive = onBoard ? menuScore : boardScore;
-    inactive?.pause();
-    if (!volume || document.hidden) {
-      active?.pause();
-      return;
+    const wanted = volume && !document.hidden ? scoreKey() : null;
+    for (const [key, track] of scores) {
+      if (key !== wanted) track.pause();
     }
-    const track = onBoard
-      ? (boardScore ??= createScore('assets/tower-vigil.wav'))
-      : (menuScore ??= createScore('assets/chip-lantern.wav'));
+    if (!wanted) return;
+    if (!scores.has(wanted)) scores.set(wanted, createScore(scorePaths[wanted]));
+    const track = scores.get(wanted);
     track.volume = volume;
     if (track.paused) track.play().catch(() => {});
   }
 
-  function retryMenuScore(event) {
-    // Browsers can require a click, tap or key press before playing the title music.
-    if (!onBoard && event.isTrusted && !event.repeat && menuScore?.paused) updateScore();
+  function retryScore(event) {
+    // Browsers can require a click, tap or key press before playing music.
+    if (event.isTrusted && !event.repeat && scores.get(scoreKey())?.paused) updateScore();
   }
 
   function updateOutput() {
@@ -306,22 +340,19 @@ window.createTowerAudio = function createTowerAudio(volume) {
   }
 
   document.addEventListener('visibilitychange', updateOutput);
-  document.addEventListener('click', retryMenuScore);
-  document.addEventListener('keydown', retryMenuScore);
+  document.addEventListener('click', retryScore);
+  document.addEventListener('keydown', retryScore);
   updateScore();
 
   return {
     play,
     stopCues,
-    setOnBoard(visible) {
-      onBoard = visible;
-      updateScore();
-    },
-    setHall(visible) {
-      if (inHall === visible) return;
-      inHall = visible;
-      if (!visible) stopCues();
+    setScene(next) {
+      if (scene === next) return;
+      scene = next;
+      stopCues();
       updateAmbience();
+      updateScore();
     },
     setVolume(value) {
       volume = value;
