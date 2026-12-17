@@ -6,7 +6,7 @@ Chip is a Chihuahua in a red cloak. Beat Grimm the Raven, Ragnar the Werewolf, a
 
 If you received a ZIP, extract the whole archive. Open `index.html` in a modern browser. Keep the rest of the files beside it. The game runs offline without a server or installation.
 
-Open **Settings** from the main menu to choose English or Ukrainian, mute sound, or adjust the overall volume. The browser remembers your preferences. English is the default.
+Open **Settings** with the gear in the main menu or at the board to choose English or Ukrainian, mute sound, or adjust the overall volume. The browser remembers your preferences. English is the default.
 
 ## Play
 

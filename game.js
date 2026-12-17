@@ -87,6 +87,8 @@
     }
     $('tower').title = t('openTower');
     $('home-button').title = t('homeMenu');
+    $('home-settings').title = t('settings');
+    $('stage-settings').title = t('settings');
     $('chip-portrait').alt = t('chipPortrait');
     $('hint').title = t('hint') + ' (H)';
     $('undo').title = t('undo') + ' (U)';
@@ -620,6 +622,7 @@
       if (!supports(language.value)) return;
       applyLanguage(language.value);
       save();
+      if (!$('stage').hidden) render();
     };
 
     const sound = $('sound-enabled');
@@ -803,6 +806,7 @@
   };
   $('home-button').onclick = showHome;
   $('home-settings').onclick = showSettings;
+  $('stage-settings').onclick = showSettings;
   $('home-campaign').onclick = () => {
     if (state.wins === rivals.length) return showTower();
     openFloor(campaignFloor());

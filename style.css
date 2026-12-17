@@ -141,8 +141,8 @@ header button { pointer-events: auto }
 }
 .floor { margin-top: .32em }
 .floor svg { width: .95em; height: .95em }
-#tools { display: flex; gap: .55em }
-#home-button { margin-top: clamp(15px, 3.65vh, 58px) }
+#stage-controls, #tools { display: flex; gap: .55em }
+#stage-controls { margin-top: clamp(15px, 3.65vh, 58px) }
 .metal {
   position: relative;
   display: inline-flex;
@@ -719,7 +719,7 @@ td:first-child, th { color: var(--gold) }
   #tower img { height: clamp(47px, 15vw, 69px) }
   #tower { gap: .35em }
   .floor { font-size: 10px; letter-spacing: .06em }
-  #home-button { margin-top: 12px }
+  #stage-controls { margin-top: 12px }
   .player strong { font-size: 1.17em }
   .player small { font-size: .8em }
   .player { gap: .52em }
@@ -757,7 +757,7 @@ td:first-child, th { color: var(--gold) }
 }
 @media (max-height: 660px) and (min-aspect-ratio: 11/10) {
   #stage { --control: 35px; min-height: 480px }
-  #home-button { margin-top: 11px }
+  #stage-controls { margin-top: 11px }
   #tower img { height: 62px }
   #tower strong { font-size: 21px; margin-top: 11px }
   #speech { left: auto; right: 5%; top: 24%; width: 30%; font-size: 14px; padding: .5em .8em }
@@ -839,7 +839,6 @@ td:first-child, th { color: var(--gold) }
   top: clamp(18px, 3.2vh, 40px);
   right: clamp(16px, 3.4vw, 60px);
   z-index: 1;
-  font-size: .83rem;
 }
 .menu-lines {
   width: 1.06em;
