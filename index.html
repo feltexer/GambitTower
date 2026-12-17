@@ -116,13 +116,12 @@
       <p class="visually-hidden" id="hall-feedback" role="status"></p>
     </div>
     <header>
-      <button id="tower" title="Open tower map">
+      <button id="tower" type="button" aria-haspopup="dialog" title="Open tower map">
         <img src="assets/crest.svg" alt="">
-        <span><strong data-text="title">Gambit Tower</strong>
-          <span class="floor"><span id="floor"></span><svg><use href="#i-next"/></svg></span>
-        </span>
+        <span><strong data-text="towerMap">Tower map</strong><span class="floor" id="floor"></span></span>
       </button>
       <div id="stage-controls">
+        <button id="match-menu" class="metal" type="button" data-text="matchMenu" aria-haspopup="dialog" hidden>Match</button>
         <button id="home-button" class="metal square" type="button" aria-label="Main menu" data-label="homeMenu">
           <span class="menu-lines" aria-hidden="true"></span>
         </button>
@@ -133,6 +132,7 @@
     </header>
 
     <aside id="speech">
+      <button id="speech-close" type="button" data-label="dismissQuote" aria-label="Dismiss remark" title="Dismiss remark" hidden><svg aria-hidden="true"><use href="#i-close"/></svg></button>
       <div class="speaker"><h1 id="rival"></h1><span id="strength"></span></div>
       <p id="quote" aria-live="polite"></p>
       <p id="advice" aria-live="polite" hidden></p>
@@ -176,11 +176,10 @@
           <span class="material-ahead" role="img" hidden></span>
         </div>
       </div>
-      <button class="metal lit" id="hint" title="Hint (H)"><svg><use href="#i-hint"/></svg><span id="hint-label" data-text="hint">Hint</span></button>
+      <button class="metal" id="hint" title="Hint (H)"><svg aria-hidden="true"><use href="#i-hint"/></svg><span id="hint-label" data-text="hint">Hint</span></button>
       <div id="tools">
         <button class="metal square" id="undo" data-label="undo" aria-label="Undo move" title="Undo move (U)"><svg><use href="#i-undo"/></svg></button>
         <button class="metal square" id="log" type="button" data-label="log" aria-label="Move history" title="Move history (L)" aria-controls="match-history" aria-expanded="false" aria-keyshortcuts="L"><svg aria-hidden="true"><use href="#i-log"/></svg></button>
-        <button class="metal square" id="resign" data-label="resign" aria-label="Resign" title="Resign"><svg><use href="#i-flag"/></svg></button>
       </div>
       <button class="metal" id="return" data-text="backToMatch" hidden>Back to game</button>
       <button class="metal" id="skip-trial" data-text="skipTrial" hidden>Skip trial</button>

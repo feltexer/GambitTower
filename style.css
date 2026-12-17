@@ -116,17 +116,17 @@ header {
   pointer-events: none;
 }
 header button { pointer-events: auto }
-#tower { display: flex; gap: .83em; text-align: left; text-shadow: var(--shadow) }
+#tower { display: flex; gap: .66em; text-align: left; text-shadow: var(--shadow) }
 #tower img {
-  height: clamp(86px, 12.6vh, 154px);
+  height: clamp(68px, 10.9vh, 132px);
   filter: drop-shadow(0 3px 4px #000);
   transition: filter .2s, transform .2s;
 }
 #tower:hover img { filter: drop-shadow(0 3px 4px #000) brightness(1.3); transform: translateY(3px) }
 #tower strong {
   display: block;
-  margin-top: clamp(17px, 2.8vh, 48px);
-  font-size: clamp(26px, min(2.42vw, 4.3vh), 54px);
+  margin-top: clamp(14px, 2.45vh, 40px);
+  font-size: clamp(22px, min(2.05vw, 3.65vh), 44px);
   letter-spacing: -.025em;
   line-height: 1.15;
 }
@@ -140,9 +140,9 @@ header button { pointer-events: auto }
   letter-spacing: .12em;
 }
 .floor { margin-top: .32em }
-.floor svg { width: .95em; height: .95em }
 #stage-controls, #tools { display: flex; gap: .55em }
 #stage-controls { margin-top: clamp(15px, 3.65vh, 58px) }
+#stage-controls #match-menu { padding-inline: .7em; white-space: nowrap }
 .metal {
   position: relative;
   display: inline-flex;
@@ -189,7 +189,7 @@ header button { pointer-events: auto }
   top: 22.5%;
   transform: translateY(-50%);
   width: clamp(274px, 23.2vw, 490px);
-  padding: 1em 1.4em 1.12em;
+  padding: .92em 1.3em;
   background: linear-gradient(115deg,#100d0cf5,#120e0de8);
   border: 1px solid #957043;
   box-shadow: inset 0 0 0 3px #140d09, inset 0 0 0 4px #ad81472e, 0 4px 20px #000c;
@@ -199,7 +199,7 @@ header button { pointer-events: auto }
   content: "";
   position: absolute;
   left: -.46em;
-  top: calc(50% - .46em);
+  top: calc(36% - .46em);
   width: .84em;
   height: .84em;
   transform: rotate(45deg);
@@ -207,6 +207,19 @@ header button { pointer-events: auto }
   border: solid #957043;
   border-width: 0 0 1px 1px;
 }
+#speech-close {
+  position: absolute;
+  top: .36em;
+  right: .43em;
+  display: grid;
+  place-items: center;
+  width: 1.85em;
+  height: 1.85em;
+  color: #d3b487;
+}
+#speech-close:hover { color: #ffe4ae }
+#speech-close svg { width: 1em; height: 1em }
+#speech-close:not([hidden]) + .speaker { padding-inline-end: 1.55em }
 .speaker { display: flex; flex-wrap: wrap; align-items: baseline; gap: .12em .65em; color: var(--gold) }
 .speaker h1 { font-size: 1.05em; letter-spacing: .015em }
 #strength { color: #c9ab7f; font-size: .79em }
@@ -281,7 +294,9 @@ header button { pointer-events: auto }
 #actions > button { width: 100% }
 #tools { gap: .6em }
 #log[aria-expanded="true"] { border-color: #efc479; color: #ffdd9e }
-#resign:enabled:hover svg { color: #ff806c }
+#hint { color: #ead1a5; border-color: #927143 }
+#hint svg { color: #d5ab69 }
+#hint:hover:enabled:not([aria-disabled="true"]) { border-color: #e6bb75 }
 .turn {
   position: absolute;
   bottom: 0;
@@ -441,6 +456,7 @@ header button { pointer-events: auto }
   pointer-events: none;
   transform: translate(-50%, -50%);
 }
+#board.coordinates-hidden .coordinate { display: none }
 .south { left: var(--pos); top: 102.47% }
 .west { left: -2.52%; top: var(--pos) }
 .corner {
@@ -602,12 +618,15 @@ dialog[open] { animation: reveal .19s ease-out }
 .settings input { accent-color: var(--gold); cursor: pointer }
 .setting-row select { padding-inline: .65em; cursor: pointer }
 .setting-row option { color: var(--ivory); background: #191210 }
-#sound-enabled { width: 1.15rem; height: 1.15rem; margin: 0 .2rem 0 0 }
+.setting-row input[type="checkbox"] { width: 1.15rem; height: 1.15rem; margin: 0 .2rem 0 0 }
 .volume-setting { flex-wrap: wrap; row-gap: .15rem }
 #volume-value { color: var(--gold); font-variant-numeric: tabular-nums }
 #master-volume { width: 100%; height: 1.6rem; margin: 0 }
 .link { display: block; margin: .83em auto 0; color: var(--gold); padding: .3em }
 .link:hover { color: #fff0c5; text-decoration: underline }
+.link.resign-action { color: #f0a38f }
+.link.resign-action:hover { color: #ffc0aa }
+.resign-action svg { margin-inline-end: .38em; vertical-align: -.2em }
 .choice {
   position: relative;
   color: var(--ivory);
@@ -689,7 +708,14 @@ dialog[open] { animation: reveal .19s ease-out }
   border-block: 1px solid #facc8030;
 }
 #captures-title { margin: 0; color: var(--muted); font-size: .85em; font-weight: normal }
-#history-scroll { min-height: 0; max-height: 36dvh; overflow: auto; overscroll-behavior: contain }
+#history-scroll {
+  min-height: 0;
+  max-height: 36dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #9c7650 #211610;
+}
 .history-table { width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums; text-align: center }
 .history-table :is(td, th) { padding: .18em .15em; border-bottom: 1px solid #facc8030 }
 .history-table th { color: var(--gold); font-weight: normal }
@@ -703,12 +729,13 @@ dialog[open] { animation: reveal .19s ease-out }
     position: fixed;
     z-index: 3;
     top: 35%;
-    bottom: 23%;
+    bottom: 22%;
     right: clamp(22px, 3.5vw, 112px);
     width: min(17vw, 280px);
     padding: .63rem;
     overflow: auto;
   }
+  .history-heading h2 { font-size: clamp(.88rem, 1.42vw, .98rem) }
   #history-scroll { flex: 1 1 auto; max-height: none }
 }
 
@@ -738,8 +765,8 @@ dialog[open] { animation: reveal .19s ease-out }
 @media (max-width: 950px) {
   #stage { --side: 2.2vw; --control: 36px }
   #tower { gap: .5em }
-  #tower strong { font-size: 23px }
-  #tower img { height: 78px }
+  #tower strong { font-size: 21px }
+  #tower img { height: 66px }
   .player { gap: .6em }
   .player strong { font-size: 1.3em }
   .player small { font-size: .84em }
@@ -784,6 +811,7 @@ dialog[open] { animation: reveal .19s ease-out }
     transform: rotate(135deg);
   }
   .speaker { justify-content: center }
+  #speech-close:not([hidden]) + .speaker { padding-inline: 1.55em }
   #quote, #advice { margin-top: .13em; font-size: 1em }
   #advice { font-size: .92em }
   .turn { height: 6%; bottom: 9.5%; font-size: clamp(18px, 2.5vh, 29px) }
@@ -803,11 +831,12 @@ dialog[open] { animation: reveal .19s ease-out }
 }
 @media (max-width: 640px) {
   #stage { --side: 3.2vw; --control: clamp(34px, 9.5vw, 44px) }
-  #tower strong { font-size: clamp(16px, 4.55vw, 24px); margin-top: 16px }
-  #tower img { height: clamp(47px, 15vw, 69px) }
+  #tower strong { font-size: clamp(16px, 4.45vw, 22px); margin-top: 13px }
+  #tower img { height: clamp(42px, 13vw, 60px) }
   #tower { gap: .35em }
   .floor { font-size: 10px; letter-spacing: .06em }
-  #stage-controls { margin-top: 12px }
+  #stage-controls { margin-top: 12px; gap: .38em }
+  #stage-controls #match-menu { padding-inline: .5em; font-size: .82rem }
   .player strong { font-size: 1.17em }
   .player small { font-size: .8em }
   .player { gap: .52em }
@@ -846,8 +875,8 @@ dialog[open] { animation: reveal .19s ease-out }
 @media (max-height: 660px) and (min-aspect-ratio: 11/10) {
   #stage { --control: 35px; min-height: 480px }
   #stage-controls { margin-top: 11px }
-  #tower img { height: 62px }
-  #tower strong { font-size: 21px; margin-top: 11px }
+  #tower img { height: 54px }
+  #tower strong { font-size: 19px; margin-top: 11px }
   #speech { left: auto; right: 5%; top: 24%; width: 30%; font-size: 14px; padding: .5em .8em }
   #board { width: min(58vw, max(89vh, 410px)) }
   #actions .metal { font-size: 14px }
@@ -864,7 +893,7 @@ dialog[open] { animation: reveal .19s ease-out }
   #stage { --room-width: max(100%, 660px) }
   #board { width: 59vw; height: 47%; bottom: 11% }
   #actions { gap: .42em }
-  #tools { display: grid; grid-template-columns: repeat(3, 1fr) }
+  #tools { display: grid; grid-template-columns: repeat(2, 1fr) }
   #speech { width: 34%; right: 3%; font-size: 13px; top: 26% }
   #speech .speaker { line-height: 1 }
   #exercise { width: 75%; top: 13%; height: 24% }

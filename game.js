@@ -18,7 +18,8 @@
   const cleanStart = () => ({
     mode: 'tower', floor: 0, wins: 0, floors: rivals.map(emptyMatch),
     free: { ...emptyMatch(), enemy: 0, level: 0 }, completed: [],
-    sound: true, volume: 100, language: defaultLanguage, boardView: 'perspective', grimmTrialSeen: false
+    sound: true, volume: 100, language: defaultLanguage, boardView: 'perspective', coordinates: true,
+    grimmTrialSeen: false
   });
 
   function restore() {
@@ -33,6 +34,7 @@
         data.completed = lessons.map((_, i) => i).filter(i => data.completed.includes(i));
         data.language = supports(data.language) ? data.language : defaultLanguage;
         data.boardView = data.boardView === 'flat' ? 'flat' : 'perspective';
+        data.coordinates = data.coordinates !== false;
         data.sound = data.sound !== false;
         data.volume = Number.isInteger(data.volume) ? Math.min(100, Math.max(0, data.volume)) : 100;
         data.grimmTrialSeen = data.grimmTrialSeen === true;
@@ -69,9 +71,11 @@
   const level = () => free() ? state.free.level : state.floor;
   const board = window.createBoard(select);
   board.setView(state.boardView);
+  board.setCoordinates(state.coordinates);
   let game, played, selected, options, hint, result, lesson, trial, pending;
   let thinkingHint = false;
   let lastReply = 0;
+  let dismissedRagnarReply = null;
   const volumeLevel = () => state.sound ? state.volume / 100 : 0;
   const audio = window.createTowerAudio(volumeLevel());
   const hall = window.createMoonlitHall({ audio, translate: t });
@@ -102,7 +106,7 @@
     $('undo').title = t('undo') + ' (U)';
     $('log').title = t('log') + ' (L)';
     $('history-close').title = t('close');
-    $('resign').title = t('resign');
+    $('speech-close').title = t('dismissQuote');
     $('close').title = t('close');
     $('hall-note-close').title = t('close');
     hall.updateLanguage();
@@ -262,6 +266,7 @@
     }
     $('painting').style.backgroundImage = 'url("assets/' + rivals[enemy()] + '.png")';
     lastReply = 0;
+    dismissedRagnarReply = null;
     afterMove();
     if (cameFromMenu) focusBoard();
   }
@@ -394,9 +399,13 @@
     $('rival').textContent = trialActive ? locale.rivals[0].name : rival().name;
     $('strength').textContent = locale.levels[level()];
     const quote = learning ? '' : trialActive ? trialLine() : opponentLine();
-    if ($('quote').textContent !== quote) $('quote').textContent = quote;
+    const dismissible = guardianKey === 'wolf' && !result && Boolean(quote);
+    const showQuote = !tip && Boolean(quote) && (!dismissible || dismissedRagnarReply !== lastReply);
+    const quoteNode = $('quote');
+    quoteNode.hidden = !showQuote;
+    if (quoteNode.textContent !== quote) quoteNode.textContent = quote;
     $('strength').hidden = tip || trialActive;
-    $('quote').hidden = tip;
+    $('speech-close').hidden = !dismissible || !showQuote;
     const advice = $('advice');
     const adviceLine = tip ? explainHint(hint.move) : '';
     advice.hidden = !tip;
@@ -406,7 +415,8 @@
       $('trial-feedback').textContent = t(trial.feedback);
       $('trial-feedback').classList.toggle('error', trial.error);
     }
-    $('speech').hidden = learning || (!tip && !quote);
+    $('speech').hidden = learning || (!tip && !showQuote);
+    $('match-menu').hidden = practicing || !!result;
     $('tools').hidden = practicing;
     $('return').hidden = !learning;
     $('skip-trial').hidden = !trialActive || solved;
@@ -418,7 +428,6 @@
     hintButton.disabled = game.turn() !== 'w';
     hintButton.setAttribute('aria-disabled', String(hintButton.disabled || thinkingHint));
     $('undo').disabled = !played.length || !!result;
-    $('resign').disabled = !!result;
     $('advance').hidden = !solved && !result;
     $('advance').innerHTML = t(trialActive ? 'playGrimm' : result ? 'result' : 'next') + icon('next');
     const statusNode = $('status');
@@ -520,6 +529,7 @@
       match().moves.pop();
     } while (game.turn() === 'b' && played.length);
     lastReply = 0;
+    dismissedRagnarReply = null;
     save();
     render();
   }
@@ -709,6 +719,24 @@
     action(t('openLessons'), showLessons, 'link');
   }
 
+  function showMatchMenu() {
+    if (result || lesson || trial) return;
+    modal(t('matchMenu'), '');
+    action(t('keepPlaying'), dismiss);
+    const resign = action(t('resign'), confirmResignation, 'link resign-action');
+    resign.insertAdjacentHTML('afterbegin', icon('flag'));
+  }
+
+  function confirmResignation() {
+    modal(t('confirmResign'), '<p>' + t('resignDetails') + '</p>');
+    action(t('keepPlaying'), dismiss);
+    action(t('resign'), () => {
+      match().resigned = true;
+      clearSelection();
+      afterMove();
+    }, 'link resign-action');
+  }
+
   function showSettings() {
     modal(t('settings'), `
       <div class="setting-row">
@@ -724,6 +752,10 @@
           <option value="perspective" data-text="boardPerspective">${t('boardPerspective')}</option>
           <option value="flat" data-text="boardFlat">${t('boardFlat')}</option>
         </select>
+      </div>
+      <div class="setting-row">
+        <label for="show-coordinates" data-text="showCoordinates">${t('showCoordinates')}</label>
+        <input id="show-coordinates" type="checkbox">
       </div>
       <div class="setting-row">
         <label for="sound-enabled" data-text="sound">${t('sound')}</label>
@@ -751,6 +783,14 @@
     view.onchange = () => {
       state.boardView = view.value;
       board.setView(state.boardView);
+      save();
+    };
+
+    const coordinates = $('show-coordinates');
+    coordinates.checked = state.coordinates;
+    coordinates.onchange = () => {
+      state.coordinates = coordinates.checked;
+      board.setCoordinates(state.coordinates);
       save();
     };
 
@@ -1018,14 +1058,11 @@
     action(t('backToMatch'), returnToMatch, remaining < 0 ? 'metal lit' : 'link');
     action(t('allLessons'), showLessons, 'link');
   };
-  $('resign').onclick = () => {
-    modal(t('confirmResign'), '<p>' + t('resignDetails') + '</p>');
-    action(t('keepPlaying'), dismiss);
-    action(t('resign'), () => {
-      match().resigned = true;
-      clearSelection();
-      afterMove();
-    }, 'link');
+  $('match-menu').onclick = showMatchMenu;
+  $('speech-close').onclick = () => {
+    dismissedRagnarReply = lastReply;
+    render();
+    focusBoard();
   };
   $('home-button').onclick = showHome;
   $('home-settings').onclick = showSettings;

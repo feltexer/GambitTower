@@ -107,12 +107,14 @@ window.createBoard = function createBoard(onSquare) {
     const area = box.getBoundingClientRect();
     const cell = cells.get(sq).getBoundingClientRect();
     const flat = box.classList.contains('flat');
-    const size = flat ? Math.min(cell.width, cell.height) * .86 : Math.min(cell.width * .97, cell.height * 1.29);
+    const rank = Number(sq[1]);
+    const heightRatio = 1.29 - .14 * (8 - rank) / 7;
+    const size = flat ? Math.min(cell.width, cell.height) * .86 : Math.min(cell.width * .97, cell.height * heightRatio);
     const base = flat ? .93 : .86;
     node.style.left = (cell.left + cell.width / 2 - area.left) + 'px';
     node.style.top = (cell.top + cell.height * base - area.top) + 'px';
     node.style.width = size + 'px';
-    node.style.zIndex = 9 - Number(sq[1]);
+    node.style.zIndex = 9 - rank;
   }
 
   function paintHintArrow() {
@@ -298,5 +300,11 @@ window.createBoard = function createBoard(onSquare) {
   });
   new ResizeObserver(project).observe(box);
   project();
-  return { render, setView };
+  return {
+    render,
+    setView,
+    setCoordinates(visible) {
+      box.classList.toggle('coordinates-hidden', !visible);
+    }
+  };
 };
