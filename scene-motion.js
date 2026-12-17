@@ -283,42 +283,53 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return { show() {}, react() {} };
 
-    // Locations in the original 1774 × 887 Copper Oak painting.
-    // Keep the flame tips inside the fireplace and behind the logs.
-    const hearth = new Path2D('M171 382 C172 317 164 273 195 227 Q222 193 253 215 C276 240 302 329 287 391 Q263 379 248 375 Q241 355 232 349 Q226 347 218 354Z');
-    const tongues = [
-      { x: 188, y: 383, height: 82, width: 10, phase: 3.2 },
-      { x: 231, y: 370, height: 126, width: 15, phase: 2.4 },
-      { x: 213, y: 374, height: 133, width: 16, phase: .6 },
-      { x: 256, y: 384, height: 89, width: 12, phase: 4.8 },
-      { x: 271, y: 385, height: 51, width: 8, phase: 1.5 }
-    ];
-    const shoulders = paintedPatch(550, 227, 694, 204, 894, 418);
-    const head = paintedPatch(702, 36, 308, 283, 875, 267);
+    const flowMargin = 18;
+    // Sample the original flame texture inside the fireplace opening.
+    const flames = flowingPatch(147, 193, 147, 210, 6,
+      'M165 368 C168 340 177 305 183 278 Q185 249 190 229' +
+      'Q206 210 234 214 C250 218 252 245 253 268' +
+      'Q262 308 276 337 L274 378 247 384 242 368 229 346' +
+      'Q210 354 192 366 L175 384Z'
+    );
+    const vapor = flowingPatch(388, 250, 96, 123, 7,
+      'M411 357 C420 340 409 330 410 308 C407 287 422 277 445 266' +
+      'Q457 266 453 280 C431 290 418 302 427 316' +
+      'Q436 327 453 334 Q474 343 463 358 Q453 368 434 370 L405 369Z'
+    );
+
+    const keeperX = 509, keeperY = 18, keeperWidth = 768, keeperHeight = 414;
+    const keeper = flowingPatch(keeperX, keeperY, keeperWidth, keeperHeight, 11,
+      'M803 38 Q884 23 950 64 Q1005 91 995 146 Q992 180 977 210' +
+      'Q1017 229 1083 231 Q1175 248 1229 328 L1261 413' +
+      'Q1102 431 892 421 L530 423 Q536 346 617 281' +
+      'Q666 234 723 224 Q686 196 709 145 Q713 103 757 82Z',
+      6
+    );
+    const portrait = document.createElement('canvas');
+    const portraitX = keeperX - flowMargin;
+    portrait.width = keeperWidth + 2 * flowMargin;
+    portrait.height = keeperY + keeperHeight + 8;
+    const face = portrait.getContext('2d');
+    face.translate(-portraitX, 0);
+    const crown = paintedPatch(724, 24, 254, 113, 861, 118);
     const handle = paintedPatch(1309, 337, 112, 90, 1363, 399);
+    // Eye corners and the vertical Bézier controls of the open and closed upper lids.
     const eyes = [
-      {
-        lid: new Path2D('M832 178 Q847 158 876 166 Q863 178 832 178Z'),
-        seam: new Path2D('M835 177 Q858 177 874 166'),
-        x: 852, top: 161, bottom: 181
-      },
-      {
-        lid: new Path2D('M887 154 Q899 130 923 145 Q909 155 887 154Z'),
-        seam: new Path2D('M889 153 Q910 154 921 145'),
-        x: 903, top: 138, bottom: 156
-      }
+      { x: 838.8, y: 170.8, right: 874.5, end: 160.8, upper: [152.2, 154.6], closed: [171.4, 168.1] },
+      { x: 898.4, y: 153.6, right: 926.4, end: 144.6, upper: [139.6, 139.5], closed: [154.2, 150.5] }
     ];
-    const embers = Array.from({ length: 19 }, (_, i) => ({
-      phase: i / 19,
-      x: 173 + Math.random() * 89,
-      y: 366 + Math.random() * 43,
-      drift: -32 + Math.random() * 92,
-      rise: 44 + Math.random() * 140,
-      period: 1.8 + Math.random() * 2.3,
-      size: .7 + Math.random() * 1.45
+    const embers = Array.from({ length: 24 }, (_, i) => ({
+      phase: i / 24,
+      x: 180 + Math.random() * 84,
+      y: 382 + Math.random() * 42,
+      drift: -22 + Math.random() * 57,
+      rise: 68 + Math.random() * 130,
+      period: 1.45 + Math.random() * 2.4,
+      size: .6 + Math.random() * 1.3
     }));
-    const frames = sceneFrames(paint, .026);
-    let image, start;
+    const frames = sceneFrames(paint, .016);
+    let image, start, eyelids;
+    let blinkAt = 2.3;
     let rangAt = -Infinity, stirredAt = -Infinity;
 
     function show(visible) {
@@ -326,6 +337,7 @@
       frames.setVisible(visible);
       if (!visible) {
         start = undefined;
+        blinkAt = 2.3;
         rangAt = stirredAt = -Infinity;
         return;
       }
@@ -335,71 +347,93 @@
       image.src = 'assets/tavern.png';
     }
 
-    function drawFlames(time) {
-      ctx.save();
-      ctx.clip(hearth);
-      ctx.filter = 'blur(1.7px)';
-      for (const { x, y, height, width, phase } of tongues) {
-        const wave = time * 5 + phase;
-        const h = height * (1 + .14 * Math.sin(wave) + .1 * Math.sin(time * 8.3 + phase * 2));
-        const curl = width * (.72 * Math.sin(wave - .7) + .39 * Math.sin(wave * 1.6));
-        const bend = width * Math.sin(wave - 2.1) * .66;
-        const flame = ctx.createLinearGradient(0, y - h, 0, y);
-        flame.addColorStop(0, '#ff962c00');
-        flame.addColorStop(.14, '#ff8b339e');
-        flame.addColorStop(.44, '#ffb34cb8');
-        flame.addColorStop(.74, '#fff3a7c7');
-        flame.addColorStop(1, '#fff3a700');
-        ctx.fillStyle = flame;
-        ctx.globalAlpha = .64 + .2 * Math.sin(wave - 1.1);
-        ctx.beginPath();
-        ctx.moveTo(x - width, y);
-        ctx.bezierCurveTo(x - width * 1.25, y - h * .33, x + bend - width, y - h * .44, x + bend - width * .48, y - h * .58);
-        ctx.bezierCurveTo(x + bend + width * .2, y - h * .74, x + curl - width * .84, y - h * .84, x + curl, y - h);
-        ctx.bezierCurveTo(x + curl - width * .25, y - h * .84, x + bend + width * .95, y - h * .76, x + bend + width * .57, y - h * .58);
-        ctx.bezierCurveTo(x + bend + width * .32, y - h * .39, x + width * 1.17, y - h * .27, x + width, y);
-        ctx.fill();
-      }
-      ctx.restore();
+    function flowingPatch(left, top, width, height, feather, outline, strip = 3) {
+      const layer = document.createElement('canvas');
+      const stencil = document.createElement('canvas');
+      layer.width = stencil.width = width;
+      layer.height = stencil.height = height;
+      const ink = layer.getContext('2d');
+      const mask = stencil.getContext('2d');
+      mask.translate(-left, -top);
+      mask.filter = 'blur(' + feather + 'px)';
+      mask.fill(new Path2D(outline));
+
+      // Resample adjacent strips of the painting so the motion leaves no gaps.
+      return (offset, source = image, sourceX = left, sourceY = top) => {
+        let [drift, sourceTop] = offset(0);
+        for (let row = 0; row < height; row += strip) {
+          const [nextDrift, sourceBottom] = offset(row + strip);
+          const shear = (nextDrift - drift) / strip;
+          ink.setTransform(1, 0, shear, 1, drift - shear * row, 0);
+          ink.drawImage(source, sourceX - flowMargin, sourceY + sourceTop,
+            width + 2 * flowMargin, sourceBottom - sourceTop, -flowMargin, row, width + 2 * flowMargin, strip);
+          drift = nextDrift;
+          sourceTop = sourceBottom;
+        }
+        ink.resetTransform();
+        ink.globalCompositeOperation = 'destination-in';
+        ink.drawImage(stencil, 0, 0);
+        ink.globalCompositeOperation = 'source-over';
+        ctx.drawImage(layer, left, top);
+      };
     }
 
     function drawHearth(time) {
-      const flicker = Math.sin(time * 4.6) * .52 + Math.sin(time * 7.3) * .31 + Math.sin(time * 11.8) * .17;
-      drawFlames(time);
+      const flicker = .53 * Math.sin(time * 4.6) + .30 * Math.sin(time * 7.9 + 1.4) + .17 * Math.sin(time * 12.7);
+      flames(row => {
+        const rise = Math.max(0, 1 - row / 187);
+        const drift = 12 * Math.sin(time * 4.8 + row * .047) + 6 * Math.sin(time * 7.7 + row * .073);
+        const lift = 14 * Math.sin(time * 5.4 + row * .032) + 5 * Math.sin(time * 8.9 + row * .052);
+        return [rise * drift, row + rise * lift];
+      });
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
-      glow(ctx, 210, 334, 245, 231, '#f76c21', .10 + flicker * .052);
-      glow(ctx, 230, 565, 225, 125, '#ff962c', .14 + flicker * .061);
-      glow(ctx, 643, 368, 120, 139, '#e17634', .043 + flicker * .025);
+      glow(ctx, 212, 325, 218, 179, '#f56a20', .13 + flicker * .087);
+      glow(ctx, 225, 355, 90, 84, '#ffac4d', .11 + flicker * .075);
+      glow(ctx, 225, 527, 220, 91, '#ff9b3b', .15 + flicker * .08);
+      glow(ctx, 418, 421, 76, 80, '#e9873c', .047 + flicker * .027);
+      glow(ctx, 637, 362, 107, 123, '#e17634', .055 + flicker * .034);
+      for (const [x, y, span] of [[167, 415, 32], [214, 430, 42], [269, 424, 33]]) {
+        glow(ctx, x, y, span, 14, '#ff611b', .21 + .11 * Math.sin(time * 6 + x));
+      }
+      ctx.lineCap = 'round';
       for (const ember of embers) {
         const age = (time / ember.period + ember.phase) % 1;
-        const x = ember.x + ember.drift * age + 6 * Math.sin(age * 8 + ember.phase * 10);
-        const y = ember.y - ember.rise * age;
-        ctx.globalAlpha = Math.sin(Math.PI * age) ** 1.5 * (.6 + .3 * Math.sin(time * 12 + ember.x));
-        ctx.strokeStyle = '#ffab46';
-        ctx.lineWidth = ember.size * 1.4;
-        ctx.lineCap = 'round';
+        const x = ember.x + age * (ember.drift + 10 * Math.sin(age * 8 + ember.phase * 10));
+        const y = ember.y - ember.rise * age * (1.25 - .25 * age);
+        const fade = Math.min(1, age * 10) * (1 - age) ** 1.45;
+        ctx.globalAlpha = fade * (.74 + .26 * Math.sin(time * 14 + ember.x));
+        ctx.strokeStyle = '#ff9f3f';
+        ctx.lineWidth = ember.size;
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x - ember.drift * .023, y + ember.size * 2.6);
+        ctx.lineTo(x - ember.drift * .026, y + ember.rise / ember.period * .034);
         ctx.stroke();
         ctx.fillStyle = '#ffdf9a';
-        ctx.fillRect(x - ember.size / 2, y - .5, ember.size, ember.size);
+        ctx.beginPath();
+        ctx.arc(x, y, ember.size * .47, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
 
     function drawSteam(time, stirAge) {
       const stirred = Math.max(0, 1 - stirAge / 1.1) * Math.min(1, stirAge * 12);
+      vapor(row => {
+        const rise = Math.max(0, 1 - row / 116);
+        const drift = 8.5 * Math.sin(time * 2.4 + row * .071) + 4 * Math.sin(time * 3.2 + row * .047);
+        const lift = 9 * Math.sin(time * 2.2 + row * .048);
+        return [rise * (drift + stirred * 12), row + rise * (lift + stirred * 9)];
+      });
       ctx.save();
       ctx.lineCap = 'round';
       for (let i = 0; i < 3; i++) {
         const cycle = (time / (2.8 + i * .37) + i / 3) % 1;
-        const top = 369 - cycle * 110 - stirred * 20;
-        const bottom = 380 - cycle * 50;
-        const x = 438 + (i - 1) * 11;
-        const drift = Math.sin(time * 1.38 + i * 1.8) * 17;
-        const alpha = Math.sin(Math.PI * cycle) * (.16 + stirred * .26);
+        const top = 359 - cycle * 112 - stirred * 20;
+        const bottom = 369 - cycle * 58;
+        const x = 431 + (i - 1) * 7;
+        const drift = Math.sin(time * 1.66 + i * 1.8) * (8 + 7 * cycle);
+        const alpha = Math.sin(Math.PI * cycle) ** 2 * (.15 + stirred * .16);
         const mist = ctx.createLinearGradient(0, bottom, 0, top);
         mist.addColorStop(0, '#fce4c200');
         mist.addColorStop(.31, '#fce4c2b0');
@@ -407,7 +441,7 @@
         mist.addColorStop(1, '#eedad000');
         ctx.beginPath();
         ctx.moveTo(x, bottom);
-        ctx.bezierCurveTo(x + 24 + drift, bottom - 14, x - 27 + drift, top + 20, x + drift * 1.6, top);
+        ctx.bezierCurveTo(x + 18 + drift, bottom - 10, x - 19 + drift, top + 15, x + drift * 1.6, top);
         ctx.strokeStyle = mist;
         ctx.globalAlpha = alpha;
         ctx.lineWidth = 10 + cycle * 8;
@@ -421,28 +455,85 @@
       ctx.restore();
     }
 
+    function makeEyelid(eye) {
+      const { x, y, right, end, upper, closed } = eye;
+      const layer = document.createElement('canvas');
+      const left = Math.floor(x);
+      const top = Math.floor(Math.min(...upper)) - 2;
+      layer.width = Math.ceil(right) - left;
+      layer.height = Math.ceil(Math.max(y, end, ...closed)) - top + 2;
+      const ink = layer.getContext('2d');
+
+      // Stretch the painted skin above the lash into the space the eyelid covers.
+      for (let col = 0; col < layer.width; col++) {
+        const across = Math.min(1, Math.max(0, (left + col + .5 - x) / (right - x)));
+        const back = 1 - across;
+        const arch = y * back ** 3 + 3 * upper[0] * back ** 2 * across
+          + 3 * upper[1] * back * across ** 2 + end * across ** 3;
+        ink.drawImage(image, left + col, arch - 5.2, 1, 4.6,
+          col, arch - top - 1, 1, layer.height - (arch - top) + 1);
+      }
+
+      return (face, amount) => {
+        const third = (right - x) / 3;
+        const a = upper[0] + (closed[0] - upper[0]) * amount;
+        const b = upper[1] + (closed[1] - upper[1]) * amount;
+        face.save();
+        face.beginPath();
+        face.moveTo(x, y);
+        face.bezierCurveTo(x + third, a, right - third, b, right, end);
+        face.bezierCurveTo(right - third, upper[1], x + third, upper[0], x, y);
+        face.clip();
+        face.drawImage(layer, left, top);
+        face.restore();
+        face.beginPath();
+        face.moveTo(x, y);
+        face.bezierCurveTo(x + third, a, right - third, b, right, end);
+        face.strokeStyle = '#462215';
+        face.lineWidth = 1.35;
+        face.stroke();
+      };
+    }
+
+    function blinkAmount(age) {
+      if (age <= 0 || age >= .225) return 0;
+      if (age < .073) return 1 - (1 - age / .073) ** 2;
+      if (age < .099) return 1;
+      return 1 - smoothstep((age - .099) / .126);
+    }
+
+    function smoothstep(value) {
+      const progress = Math.max(0, Math.min(1, value));
+      return progress * progress * (3 - 2 * progress);
+    }
+
     function drawKeeper(time, ringAge) {
       const breath = Math.sin(time * 1.55);
       const sway = Math.sin(time * .92);
       const nod = Math.sin(Math.PI * Math.min(1, Math.max(0, (ringAge - .08) / .86))) ** 2;
-      const blinkAge = (time + 2.4 + 1.4 * Math.sin(time * .37)) % 5.85;
-      const blink = Math.max(0, 1 - Math.abs(blinkAge - .13) / .13);
-      shoulders(ctx, image, sway * .004, .75 * sway, -2.45 * breath + 1.6 * nod);
-      head(ctx, image, .012 * sway + .03 * nod, 2.5 * sway - 2.5 * nod, -2.4 * breath + 8.5 * nod,
-        blink > 0 ? ink => {
-          ink.globalAlpha = Math.min(1, blink * 1.8);
-          for (const eye of eyes) {
-            const skin = ink.createLinearGradient(eye.x, eye.top, eye.x, eye.bottom);
-            skin.addColorStop(0, '#71331e');
-            skin.addColorStop(.67, '#c47750');
-            skin.addColorStop(1, '#b56b4a');
-            ink.fillStyle = skin;
-            ink.fill(eye.lid);
-            ink.strokeStyle = '#512a1b';
-            ink.lineWidth = 1.75;
-            ink.stroke(eye.seam);
-          }
-        } : undefined);
+      const follow = Math.sin(time * .92 - .55);
+      const hairNod = Math.sin(Math.PI * Math.min(1, Math.max(0, (ringAge - .15) / .86))) ** 2;
+      if (time > blinkAt + .235) blinkAt = time + 2.5 + Math.random() * 3.5;
+      const blinkAge = time - blinkAt;
+      face.drawImage(image, portraitX, 0, portrait.width, portrait.height,
+        portraitX, 0, portrait.width, portrait.height);
+      crown(face, image, .018 * follow + .018 * (hairNod - nod),
+        1.2 * follow, .9 * Math.sin(time * 1.55 - .5) + 3 * (hairNod - nod));
+      eyelids ??= eyes.map(makeEyelid);
+      for (const [index, lid] of eyelids.entries()) {
+        const amount = blinkAmount(blinkAge - index * .008);
+        if (amount > 0) lid(face, amount);
+      }
+
+      // Carry the head's movement through the neck into the collar and shoulders.
+      keeper(row => {
+        const y = keeperY + row;
+        const neck = 1 - smoothstep((y - 248) / 117);
+        const torso = 1 - smoothstep((y - 336) / 86);
+        const drift = torso * .75 * sway + neck * (2.05 * sway - 2.5 * nod - (y - 267) * (.013 * sway + .03 * nod));
+        const drop = torso * (-2.45 * breath + 1.6 * nod) + neck * (-.15 * breath + 6.9 * nod);
+        return [drift, row - drop];
+      }, portrait, keeperX - portraitX, keeperY);
     }
 
     function paint(stamp, still) {
@@ -458,8 +549,8 @@
       const time = stamp - start;
       const ringAge = Math.max(0, stamp - rangAt);
       drawKeeper(time, ringAge);
-      drawHearth(time);
       drawSteam(time, Math.max(0, stamp - stirredAt));
+      drawHearth(time);
       if (ringAge < .93) {
         handle(ctx, image, .075 * Math.sin(ringAge * 41) * Math.exp(-5.3 * ringAge));
       }
