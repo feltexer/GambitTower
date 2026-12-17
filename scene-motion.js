@@ -283,33 +283,44 @@
     if (!ctx) return { show() {}, react() {} };
 
     const flowMargin = 18;
-    const flameTips = [
-      { length: 83, speed: 8.3, phase: .4, draw: flowingPatch(175, 222, 56, 95, 5,
-        'M195 240 Q205 226 216 242 Q224 260 219 279 L224 309' +
-        'L184 309 Q186 272 195 240Z', 4) },
-      { length: 96, speed: 7.1, phase: 2.6, draw: flowingPatch(215, 203, 54, 105, 5,
-        'M224 227 Q229 209 247 211 Q258 229 252 249' +
-        'Q244 263 249 280 L255 300 L219 300 Q222 274 224 227Z', 4) }
-    ];
-    const coalX = 134, coalY = 371;
-    const coalBed = document.createElement('canvas');
-    coalBed.width = 174;
-    coalBed.height = 79;
-    const coalInk = coalBed.getContext('2d');
-    coalInk.translate(-coalX, -coalY);
+    const hearthX = 134, hearthY = 225;
+    const hearth = document.createElement('canvas');
+    hearth.width = 180;
+    hearth.height = 225;
+    const hearthInk = hearth.getContext('2d');
+    hearthInk.translate(-hearthX, -hearthY);
     // Hot seams around the logs and below the iron grate, in painting coordinates.
     const coalSeams = [
-      { x: 182, y: 408, width: 21, height: 9, phase: 1.1 },
-      { x: 218, y: 420, width: 29, height: 11, phase: .4 },
-      { x: 245, y: 393, width: 18, height: 14, phase: .8 },
-      { x: 256, y: 426, width: 28, height: 10, phase: 0 },
-      { x: 278, y: 414, width: 19, height: 9, phase: .75 }
+      { x: 182, y: 408, width: 22, height: 11, delay: .82 },
+      { x: 218, y: 420, width: 31, height: 12, delay: .34 },
+      { x: 245, y: 393, width: 20, height: 15, delay: .1 },
+      { x: 256, y: 426, width: 29, height: 12, delay: .51 },
+      { x: 278, y: 414, width: 20, height: 11, delay: 1 }
     ];
+    const spill = document.createElement('canvas');
+    spill.width = 390;
+    spill.height = 340;
+    const spillInk = spill.getContext('2d');
+    spillInk.scale(.5, .5);
+    glow(spillInk, 216, 347, 274, 211, '#ff873b', .42);
+    glow(spillInk, 228, 419, 122, 79, '#ffa54a', .25);
+    glow(spillInk, 236, 523, 231, 138, '#ff963d', .43);
+    glow(spillInk, 397, 406, 167, 130, '#f08038', .13);
+    glow(spillInk, 403, 493, 205, 137, '#e67f36', .16);
+    glow(spillInk, 619, 361, 146, 132, '#e17634', .12);
+
     const vapor = flowingPatch(388, 250, 96, 123, 7,
       'M411 357 C420 340 409 330 410 308 C407 287 422 277 445 266' +
       'Q457 266 453 280 C431 290 418 302 427 316' +
       'Q436 327 453 334 Q474 343 463 358 Q453 368 434 370 L405 369Z'
     );
+    // Keep the steam's blurred strokes on a small surface.
+    const steamX = 365, steamY = 214;
+    const steam = document.createElement('canvas');
+    steam.width = 139;
+    steam.height = 179;
+    const steamInk = steam.getContext('2d');
+    steamInk.translate(-steamX, -steamY);
 
     const shouldersY = 251;
     const shoulders = flowingPatch(604, shouldersY, 574, 146, 6,
@@ -318,22 +329,13 @@
       'M1024 271 Q1066 264 1108 295 Q1140 319 1154 343' +
       'Q1129 341 1097 357 L1045 372 Q1032 330 1024 271Z', 5
     );
-    const handle = paintedPatch(1309, 337, 112, 90, 1363, 399);
     // Eye corners and the vertical Bézier controls of the open and closed upper lids.
     const eyes = [
       { x: 838.8, y: 170.8, right: 874.5, end: 160.8, upper: [152.2, 154.6], closed: [171.4, 168.1] },
       { x: 898.4, y: 153.6, right: 926.4, end: 144.6, upper: [139.6, 139.5], closed: [154.2, 150.5] }
     ];
-    const embers = Array.from({ length: 12 }, (_, i) => ({
-      phase: i / 12,
-      x: 187 + Math.random() * 73,
-      y: 394 + Math.random() * 22,
-      drift: -19 + Math.random() * 38,
-      rise: 96 + Math.random() * 97,
-      period: 1.25 + Math.random() * 2.2,
-      size: .55 + Math.random() * 1.15
-    }));
-    const frames = sceneFrames(paint, .016);
+    const bell = new Image();
+    const frames = sceneFrames(paint, .03);
     let image, start, eyelids;
     let blinkAt = 2.3;
     let rangAt = -Infinity, stirredAt = -Infinity;
@@ -351,6 +353,7 @@
       image = new Image();
       image.addEventListener('load', frames.repaint, { once: true });
       image.src = 'assets/tavern.png';
+      bell.src = 'assets/tavern-bell.png';
     }
 
     function flowingPatch(left, top, width, height, feather, outline, strip = 3) {
@@ -389,63 +392,27 @@
       return .5 + .32 * Math.sin(time * 1.75) + .18 * Math.sin(time * 2.64 + .7);
     }
 
-    function drawCoals(time, heat) {
-      coalInk.globalCompositeOperation = 'source-over';
-      coalInk.drawImage(image, coalX, coalY, coalBed.width, coalBed.height,
-        coalX, coalY, coalBed.width, coalBed.height);
-      coalInk.globalCompositeOperation = 'multiply';
-      glow(coalInk, 225, 412, 77, 34, '#704637', .51 - heat * .4);
-      // Color dodge brightens the painted cracks while retaining the dark iron and charcoal.
-      coalInk.globalCompositeOperation = 'color-dodge';
-      for (const { x, y, width, height, phase } of coalSeams) {
-        const pulse = .5 + .5 * Math.sin(time * 1.75 - phase);
-        glow(coalInk, x, y, width, height, '#cf883b', .18 + heat * .35 + pulse * .32);
-      }
-      ctx.drawImage(coalBed, coalX, coalY);
-    }
-
-    function drawHearth(time, still) {
+    function drawHearth(time) {
       const heat = hearthHeat(time);
-      const flameHeat = hearthHeat(time - .16);
-      if (!still) {
-        // Each tongue curls independently above the fixed painted flame bed.
-        for (const { length, speed, phase, draw } of flameTips) {
-          draw(row => {
-            const tip = smoothstep(1 - row / length);
-            const wave = time * speed + phase - tip * 3.8;
-            const drift = 5 * Math.sin(wave) + 2 * Math.sin(wave * 1.4);
-            const lift = 5 * (flameHeat - .5) + 3 * Math.sin(wave + 1.3);
-            return [tip * drift, row + tip * lift];
-          });
-        }
+      const light = hearthHeat(time - .16);
+      // Relight the original pixels in place so the flames, iron and stone stay registered.
+      hearthInk.globalCompositeOperation = 'source-over';
+      hearthInk.drawImage(image, hearthX, hearthY, hearth.width, hearth.height,
+        hearthX, hearthY, hearth.width, hearth.height);
+      hearthInk.globalCompositeOperation = 'multiply';
+      glow(hearthInk, 225, 412, 79, 35, '#633924', .72 - heat * .58);
+      hearthInk.globalCompositeOperation = 'color-dodge';
+      for (const { x, y, width, height, delay } of coalSeams) {
+        const pulse = hearthHeat(time - delay);
+        glow(hearthInk, x, y, width, height, '#de9a4c', .07 + pulse ** 1.45 * .88);
       }
-      drawCoals(time, heat);
+      glow(hearthInk, 220, 334, 76, 96, '#c67c35', .04 + light * .33);
+      ctx.drawImage(hearth, hearthX, hearthY);
+
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
-      const light = .12 + .73 * flameHeat + .08 * Math.sin(time * 10.1);
-      glow(ctx, 225, 372, 86, 83, '#ffab53', .03 + light * .13);
-      glow(ctx, 213, 326, 202, 158, '#f27933', .035 + light * .095);
-      glow(ctx, 225, 527, 205, 87, '#ff9b3b', .025 + light * .13);
-      glow(ctx, 418, 421, 76, 80, '#e9873c', .02 + light * .044);
-      glow(ctx, 637, 362, 107, 123, '#e17634', .02 + light * .058);
-      ctx.lineCap = 'round';
-      for (const ember of still ? [] : embers) {
-        const age = (time / ember.period + ember.phase) % 1;
-        const x = ember.x + age * (ember.drift + 6 * Math.sin(age * 7 + ember.phase * 10));
-        const speed = 1.4 - .8 * age;
-        const y = ember.y - ember.rise * age * (1.4 - .4 * age);
-        ctx.globalAlpha = smoothstep(age / .09) * (1 - age) ** 2 * (.45 + light * .55);
-        ctx.strokeStyle = '#ff9f3f';
-        ctx.lineWidth = ember.size;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - ember.drift * .026, y + ember.rise / ember.period * speed * .026);
-        ctx.stroke();
-        ctx.fillStyle = '#ffdf9a';
-        ctx.beginPath();
-        ctx.arc(x, y, ember.size * .47, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.globalAlpha = .15 + light * .83;
+      ctx.drawImage(spill, 0, 0, spill.width * 2, spill.height * 2);
       ctx.restore();
     }
 
@@ -457,8 +424,9 @@
         const lift = 9 * Math.sin(time * 2.2 + row * .048);
         return [rise * (drift + stirred * 12), row + rise * (lift + stirred * 9)];
       });
-      ctx.save();
-      ctx.lineCap = 'round';
+      steamInk.clearRect(steamX, steamY, steam.width, steam.height);
+      steamInk.save();
+      steamInk.lineCap = 'round';
       for (let i = 0; i < 3; i++) {
         const cycle = (time / (2.8 + i * .37) + i / 3) % 1;
         const top = 359 - cycle * 112 - stirred * 20;
@@ -466,25 +434,26 @@
         const x = 431 + (i - 1) * 7;
         const drift = Math.sin(time * 1.66 + i * 1.8) * (8 + 7 * cycle);
         const alpha = Math.sin(Math.PI * cycle) ** 2 * (.15 + stirred * .16);
-        const mist = ctx.createLinearGradient(0, bottom, 0, top);
+        const mist = steamInk.createLinearGradient(0, bottom, 0, top);
         mist.addColorStop(0, '#fce4c200');
         mist.addColorStop(.31, '#fce4c2b0');
         mist.addColorStop(.74, '#eedad064');
         mist.addColorStop(1, '#eedad000');
-        ctx.beginPath();
-        ctx.moveTo(x, bottom);
-        ctx.bezierCurveTo(x + 18 + drift, bottom - 10, x - 19 + drift, top + 15, x + drift * 1.6, top);
-        ctx.strokeStyle = mist;
-        ctx.globalAlpha = alpha;
-        ctx.lineWidth = 10 + cycle * 8;
-        ctx.filter = 'blur(3px)';
-        ctx.stroke();
-        ctx.globalAlpha = alpha * .65;
-        ctx.lineWidth = 3 + cycle * 4;
-        ctx.filter = 'blur(1px)';
-        ctx.stroke();
+        steamInk.beginPath();
+        steamInk.moveTo(x, bottom);
+        steamInk.bezierCurveTo(x + 18 + drift, bottom - 10, x - 19 + drift, top + 15, x + drift * 1.6, top);
+        steamInk.strokeStyle = mist;
+        steamInk.globalAlpha = alpha;
+        steamInk.lineWidth = 10 + cycle * 8;
+        steamInk.filter = 'blur(3px)';
+        steamInk.stroke();
+        steamInk.globalAlpha = alpha * .65;
+        steamInk.lineWidth = 3 + cycle * 4;
+        steamInk.filter = 'blur(1px)';
+        steamInk.stroke();
       }
-      ctx.restore();
+      steamInk.restore();
+      ctx.drawImage(steam, steamX, steamY);
     }
 
     function makeEyelid(eye) {
@@ -566,18 +535,19 @@
       }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (still) {
-        drawHearth(.22, true);
+        drawHearth(.22);
         return false;
       }
 
       start ??= stamp;
       const time = stamp - start;
-      const ringAge = Math.max(0, stamp - rangAt);
       drawKeeper(time);
       drawSteam(time, Math.max(0, stamp - stirredAt));
-      drawHearth(time, false);
-      if (ringAge < .93) {
-        handle(ctx, image, .075 * Math.sin(ringAge * 41) * Math.exp(-5.3 * ringAge));
+      drawHearth(time);
+      // The atlas contains only the moving hoop and the strip of wall it reveals.
+      const bellFrame = Math.floor((stamp - rangAt) * 30);
+      if (bellFrame > 0 && bellFrame < 24 && bell.complete && bell.naturalWidth) {
+        ctx.drawImage(bell, (bellFrame % 6) * 87, Math.floor(bellFrame / 6) * 67, 87, 67, 1322, 342, 87, 67);
       }
       return true;
     }
@@ -590,7 +560,6 @@
           rangAt = time;
           if (start !== undefined) blinkAt = time - start + .1;
         } else stirredAt = time;
-        frames.repaint();
       }
     };
   };

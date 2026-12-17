@@ -201,15 +201,8 @@ window.createTowerAudio = function createTowerAudio(volume) {
     } catch { return false; }
   }
 
-  function play(kind, { delay = 0, pan = cues[kind].pan ?? 0, piece } = {}) {
-    if (!volume || document.hidden || !open()) return;
-    const cue = cues[kind];
-    const weight = pieceWeight[piece] ?? 0;
-    // Rotate through different strikes before applying subtle playback variation.
+  function cueBuffer(cue, take) {
     const takes = cue.buffers ??= new Array(cue.takes);
-    const take = cue.last === undefined ? Math.floor(random(0, cue.takes))
-      : (cue.last + 1 + Math.floor(random(0, cue.takes - 1))) % cue.takes;
-    cue.last = take;
     if (!takes[take]) {
       const buffer = context.createBuffer(1, Math.ceil(cue.length * rate), rate);
       const out = buffer.getChannelData(0);
@@ -218,9 +211,29 @@ window.createTowerAudio = function createTowerAudio(volume) {
       for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade;
       takes[take] = buffer;
     }
+    return takes[take];
+  }
 
+  function prepareBellSound() {
+    const cue = cues.tavernBell;
+    for (let take = 0; take < cue.takes; take++) {
+      if (cue.buffers?.[take]) continue;
+      const prepare = () => cueBuffer(cue, take);
+      if (window.requestIdleCallback) window.requestIdleCallback(prepare, { timeout: 800 });
+      else setTimeout(prepare, 24);
+    }
+  }
+
+  function play(kind, { delay = 0, pan = cues[kind].pan ?? 0, piece } = {}) {
+    if (!volume || document.hidden || !open()) return;
+    const cue = cues[kind];
+    const weight = pieceWeight[piece] ?? 0;
+    // Rotate through different strikes before applying subtle playback variation.
+    const take = cue.last === undefined ? Math.floor(random(0, cue.takes))
+      : (cue.last + 1 + Math.floor(random(0, cue.takes - 1))) % cue.takes;
+    cue.last = take;
     const source = context.createBufferSource();
-    source.buffer = takes[take];
+    source.buffer = cueBuffer(cue, take);
     source.playbackRate.value = cue.takes > 1 ? random(.969, 1.031) - weight * .09 : 1;
     const level = context.createGain();
     level.gain.value = (cue.takes > 1 ? random(.92, 1.05) : 1) + weight * .14;
@@ -301,6 +314,7 @@ window.createTowerAudio = function createTowerAudio(volume) {
       source.start(0, random(0, source.buffer.duration));
       gain.gain.setTargetAtTime(hearth ? .11 : .007, context.currentTime, .35);
       ambience = { scene: wanted, source, gain };
+      if (hearth) prepareBellSound();
     }
   }
 
