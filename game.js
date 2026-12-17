@@ -997,7 +997,9 @@
   }
 
   function showFriend() {
-    modal(t('tavernName'), '<div class="tavern-preview" aria-hidden="true"></div><p>' + t('friendIntro') + '</p>');
+    modal(t('tavernName'),
+      '<img class="tavern-preview" src="assets/tavern.png" width="1774" height="887" alt="">' +
+      '<p>' + t('friendIntro') + '</p>', 'friend-intro');
     function start() {
       state.mode = 'friend';
       state.friend = emptyMatch();

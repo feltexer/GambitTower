@@ -54,12 +54,14 @@
       return fade;
     });
 
-    return (ctx, image, angle, x = 0, y = 0) => {
+    return (ctx, image, angle, x = 0, y = 0, detail) => {
       ink.clearRect(0, 0, width, height);
       ink.save();
       ink.translate(pivotX - left + x, pivotY - top + y);
       ink.rotate(angle);
-      ink.drawImage(image, -pivotX, -pivotY);
+      ink.translate(-pivotX, -pivotY);
+      ink.drawImage(image, 0, 0);
+      detail?.(ink);
       ink.restore();
       ink.globalCompositeOperation = 'destination-in';
       for (const mask of masks) {
@@ -272,6 +274,168 @@
         clearTimeout(contactTimer);
         defeatedAt = defeated ? performance.now() / 1000 + delay : Infinity;
         if (defeated && delay) contactTimer = setTimeout(frames.repaint, delay * 1000);
+        frames.repaint();
+      }
+    };
+  };
+
+  window.createTavernMotion = function createTavernMotion(canvas) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { show() {}, react() {} };
+
+    // Locations in the original 1774 × 887 Copper Oak painting.
+    const fire = paintedPatch(143, 191, 157, 212, 217, 380);
+    const shoulders = paintedPatch(550, 227, 694, 204, 894, 418);
+    const head = paintedPatch(702, 36, 308, 283, 875, 267);
+    const handle = paintedPatch(1309, 337, 112, 90, 1363, 399);
+    const eyes = [
+      {
+        lid: new Path2D('M832 178 Q847 158 876 166 Q863 178 832 178Z'),
+        seam: new Path2D('M835 177 Q858 177 874 166'),
+        x: 852, top: 161, bottom: 181
+      },
+      {
+        lid: new Path2D('M887 154 Q899 130 923 145 Q909 155 887 154Z'),
+        seam: new Path2D('M889 153 Q910 154 921 145'),
+        x: 903, top: 138, bottom: 156
+      }
+    ];
+    const embers = Array.from({ length: 19 }, (_, i) => ({
+      phase: i / 19,
+      x: 173 + Math.random() * 89,
+      y: 366 + Math.random() * 43,
+      drift: -32 + Math.random() * 92,
+      rise: 44 + Math.random() * 140,
+      period: 1.8 + Math.random() * 2.3,
+      size: .7 + Math.random() * 1.45
+    }));
+    const frames = sceneFrames(paint);
+    let image, start;
+    let rangAt = -Infinity, stirredAt = -Infinity;
+
+    function show(visible) {
+      canvas.hidden = !visible;
+      frames.setVisible(visible);
+      if (!visible) {
+        start = undefined;
+        rangAt = stirredAt = -Infinity;
+        return;
+      }
+      if (image) return;
+      image = new Image();
+      image.addEventListener('load', frames.repaint, { once: true });
+      image.src = 'assets/tavern.png';
+    }
+
+    function drawHearth(time) {
+      const flicker = Math.sin(time * 7.1) * .5 + Math.sin(time * 12.6) * .29 + Math.sin(time * 19.2) * .21;
+      fire(ctx, image, .047 * flicker + .035 * Math.sin(time * 4.2), 3 * flicker, -5 * Math.sin(time * 9.4));
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      glow(ctx, 210, 334, 245, 231, '#f76c21', .10 + flicker * .052);
+      glow(ctx, 230, 565, 225, 125, '#ff962c', .14 + flicker * .061);
+      glow(ctx, 643, 368, 120, 139, '#e17634', .043 + flicker * .025);
+      for (const ember of embers) {
+        const age = (time / ember.period + ember.phase) % 1;
+        const x = ember.x + ember.drift * age + 6 * Math.sin(age * 8 + ember.phase * 10);
+        const y = ember.y - ember.rise * age;
+        ctx.globalAlpha = Math.sin(Math.PI * age) ** 1.5 * (.6 + .3 * Math.sin(time * 12 + ember.x));
+        ctx.strokeStyle = '#ffab46';
+        ctx.lineWidth = ember.size * 1.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - ember.drift * .023, y + ember.size * 2.6);
+        ctx.stroke();
+        ctx.fillStyle = '#ffdf9a';
+        ctx.fillRect(x - ember.size / 2, y - .5, ember.size, ember.size);
+      }
+      ctx.restore();
+    }
+
+    function drawSteam(time, stirAge) {
+      const stirred = Math.max(0, 1 - stirAge / 1.1) * Math.min(1, stirAge * 12);
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const cycle = (time / (2.8 + i * .37) + i / 3) % 1;
+        const top = 369 - cycle * 110 - stirred * 20;
+        const bottom = 380 - cycle * 50;
+        const x = 438 + (i - 1) * 11;
+        const drift = Math.sin(time * 1.38 + i * 1.8) * 17;
+        const alpha = Math.sin(Math.PI * cycle) * (.16 + stirred * .26);
+        const mist = ctx.createLinearGradient(0, bottom, 0, top);
+        mist.addColorStop(0, '#fce4c200');
+        mist.addColorStop(.31, '#fce4c2b0');
+        mist.addColorStop(.74, '#eedad064');
+        mist.addColorStop(1, '#eedad000');
+        ctx.beginPath();
+        ctx.moveTo(x, bottom);
+        ctx.bezierCurveTo(x + 24 + drift, bottom - 14, x - 27 + drift, top + 20, x + drift * 1.6, top);
+        ctx.strokeStyle = mist;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = 10 + cycle * 8;
+        ctx.filter = 'blur(3px)';
+        ctx.stroke();
+        ctx.globalAlpha = alpha * .65;
+        ctx.lineWidth = 3 + cycle * 4;
+        ctx.filter = 'blur(1px)';
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawKeeper(time, ringAge) {
+      const breath = Math.sin(time * 1.55);
+      const sway = Math.sin(time * .92);
+      const nod = Math.sin(Math.PI * Math.min(1, Math.max(0, (ringAge - .08) / .86))) ** 2;
+      const blinkAge = (time + 2.4 + 1.4 * Math.sin(time * .37)) % 5.85;
+      const blink = Math.max(0, 1 - Math.abs(blinkAge - .13) / .13);
+      shoulders(ctx, image, sway * .004, .75 * sway, -2.45 * breath + 1.6 * nod);
+      head(ctx, image, .012 * sway + .03 * nod, 2.5 * sway - 2.5 * nod, -2.4 * breath + 8.5 * nod,
+        blink > 0 ? ink => {
+          ink.globalAlpha = Math.min(1, blink * 1.8);
+          for (const eye of eyes) {
+            const skin = ink.createLinearGradient(eye.x, eye.top, eye.x, eye.bottom);
+            skin.addColorStop(0, '#71331e');
+            skin.addColorStop(.67, '#c47750');
+            skin.addColorStop(1, '#b56b4a');
+            ink.fillStyle = skin;
+            ink.fill(eye.lid);
+            ink.strokeStyle = '#512a1b';
+            ink.lineWidth = 1.75;
+            ink.stroke(eye.seam);
+          }
+        } : undefined);
+    }
+
+    function paint(stamp, still) {
+      if (!image?.complete || !image.naturalWidth) return false;
+      if (canvas.width !== image.naturalWidth || canvas.height !== image.naturalHeight) {
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+      }
+      ctx.clearRect(0, 0, 1475, 692);
+      if (still) return false;
+
+      start ??= stamp;
+      const time = stamp - start;
+      const ringAge = Math.max(0, stamp - rangAt);
+      drawKeeper(time, ringAge);
+      drawHearth(time);
+      drawSteam(time, Math.max(0, stamp - stirredAt));
+      if (ringAge < .93) {
+        handle(ctx, image, .075 * Math.sin(ringAge * 41) * Math.exp(-5.3 * ringAge));
+      }
+      return true;
+    }
+
+    return {
+      show,
+      react(prop) {
+        const time = performance.now() / 1000;
+        if (prop === 'bell') rangAt = time;
+        else stirredAt = time;
         frames.repaint();
       }
     };
