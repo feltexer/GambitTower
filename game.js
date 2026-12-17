@@ -665,7 +665,9 @@
     locale.rivals.forEach((opponent, i) => {
       const option = action(opponent.name, () => { pick = i; refresh(); }, 'choice');
       const art = document.createElement('i');
-      art.style.backgroundImage = 'url("assets/' + rivals[i] + '.png")';
+      if (rivals[i] !== 'wolf' || !hall.drawPortrait(art)) {
+        art.style.backgroundImage = 'url("assets/' + rivals[i] + '.png")';
+      }
       option.prepend(art);
       $('enemies').append(option);
     });
