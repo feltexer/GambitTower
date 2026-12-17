@@ -800,8 +800,8 @@ td:first-child, th { color: var(--gold) }
 
 /* Title screen */
 #home {
-  --control: 44px;
   --home-edge: clamp(24px, 6.6vw, 126px);
+  --home-art-position: 79% 49%;
   display: flex;
   align-items: center;
   position: relative;
@@ -811,17 +811,20 @@ td:first-child, th { color: var(--gold) }
   background: #0a1018;
   overflow: clip;
 }
-.home-art, .home-shade, #home-embers {
+.home-art, #cover-motion, .home-shade, #home-embers {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
-.home-art { z-index: -3; object-fit: cover; object-position: 79% 49% }
+.home-art, #cover-motion { object-fit: cover; object-position: var(--home-art-position) }
+.home-art { z-index: -4 }
+#cover-motion { z-index: -3 }
 .home-shade {
   z-index: -2;
   background:
+    radial-gradient(ellipse at 18% 60%, #8e4b2721, transparent 39%),
     linear-gradient(90deg, #090d15b3, #090d1566 35%, transparent 64%),
     linear-gradient(180deg, #080c1588, transparent 20%, transparent 70%, #08090bd1);
 }
@@ -835,11 +838,13 @@ td:first-child, th { color: var(--gold) }
   animation: rise 9s linear infinite;
 }
 #home-settings {
-  position: absolute;
-  top: clamp(18px, 3.2vh, 40px);
-  right: clamp(16px, 3.4vw, 60px);
-  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  color: #e8c292;
 }
+#home-settings:hover, #home-settings:hover svg { color: #ffe4a8 }
 .menu-lines {
   width: 1.06em;
   height: .86em;
@@ -870,8 +875,8 @@ td:first-child, th { color: var(--gold) }
   display: block;
   width: clamp(37px, 4.65vw, 70px);
   height: auto;
-  margin: 0 0 .55rem .18em;
-  filter: drop-shadow(0 5px 8px #000b);
+  margin: 0 0 .42rem .18em;
+  filter: brightness(.91) saturate(.88) drop-shadow(0 4px 5px #0009);
 }
 #home-title {
   max-inline-size: min-content;
@@ -884,15 +889,38 @@ td:first-child, th { color: var(--gold) }
 }
 .home-intro {
   max-inline-size: 32ch;
-  margin-block: 1rem 1.35rem;
+  margin-block: 1rem .85rem;
   color: #e2cba8;
   font-size: clamp(1.05rem, 1.49vw, 1.33rem);
   line-height: 1.26;
 }
 .home-actions {
+  position: relative;
   width: min(100%, 470px);
   display: grid;
   gap: .46rem;
+  padding-top: .9rem;
+  --home-rule: min(94%, 360px);
+}
+.home-actions::before, .home-actions::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.home-actions::before {
+  top: 3px;
+  width: var(--home-rule);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #b995646e 30% 70%, transparent);
+}
+.home-actions::after {
+  top: 1px;
+  left: calc(var(--home-rule) / 2);
+  width: 5px;
+  height: 5px;
+  background: #d7ad75;
+  box-shadow: 0 0 6px #f6c58074;
+  transform: translateX(-50%) rotate(45deg);
 }
 .home-card {
   position: relative;
@@ -921,41 +949,76 @@ td:first-child, th { color: var(--gold) }
 }
 .home-card small {
   display: block;
-  color: #d3b694;
-  margin-top: .13em;
-  font-size: .82rem;
+  color: #e2c8a9;
+  margin-top: .15em;
+  font-size: .9rem;
+  line-height: 1.17;
 }
 .home-card > svg:first-child { margin: auto; width: 1.38rem; height: 1.38rem }
-.home-card > svg:last-child { width: .89rem; height: .89rem; opacity: .8 }
+.home-card > svg:last-child {
+  width: .89rem;
+  height: .89rem;
+  opacity: .8;
+  transition: transform .18s ease-out;
+}
+.home-card:is(:hover, :focus-visible) > svg:last-child { transform: translateX(4px) }
+#home-lessons { --lesson-progress: 0 }
+#home-lessons::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  inset-inline: 5px;
+  height: 2px;
+  background: linear-gradient(90deg, #b67843, #f3cb8b);
+  transform: scaleX(var(--lesson-progress));
+  transform-origin: left;
+  transition: transform .4s ease-out;
+}
 .home-primary {
   border-color: #dfab66;
   background:
     linear-gradient(105deg, #7a261df5, #581711f2 60%, #38100ef0),
     url(assets/wood.png) center / cover;
-  box-shadow: inset 0 0 0 3px #2c0f0b, inset 0 0 0 4px #e6b16b70, 0 7px 18px #000a;
+  box-shadow: inset 0 0 0 3px #2c0f0b, inset 0 0 0 4px #e6b16b70,
+    inset 0 14px 18px -17px #ffd59991, 0 7px 18px #000a;
   min-height: 70px;
 }
 .home-primary strong { font-size: 1.13rem; color: #ffebbd }
 .home-primary small { color: #e7c499 }
-.home-primary .sprite { width: 2rem; filter: drop-shadow(0 3px 2px #270a04) }
+.home-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  width: min(100%, 470px);
+  margin-top: .4rem;
+}
 .home-map {
   display: inline-flex;
   align-items: center;
-  gap: .62rem;
+  gap: .66rem;
   min-height: 44px;
-  margin-top: .46rem;
   padding-inline: .36rem;
   color: #e8c292;
 }
 .home-map:hover { color: #ffe4a8 }
 .home-map svg { width: .8rem; height: .8rem }
-#home-wins {
-  padding: 0 .42em;
-  border: 1px solid #936c48;
-  background: #171412a8;
-  color: #e8c799;
-  font-size: .77rem;
-  font-variant-numeric: tabular-nums;
+#home-floors { display: inline-flex; gap: .46rem; align-items: center }
+#home-floors i {
+  display: grid;
+  place-items: center;
+  width: .49rem;
+  height: .49rem;
+  border: 1px solid #a68d70;
+  transform: rotate(45deg);
+}
+#home-floors [data-status=cleared] { border-color: #e6b56c; background: #c28f51 }
+#home-floors [data-status=currentFloor] { border-color: #ffe4a8; box-shadow: 0 0 7px #f5b8598c }
+#home-floors [data-status=currentFloor]::before {
+  content: "";
+  width: 3px;
+  height: 3px;
+  background: #ffe4a8;
 }
 @media (max-width: 1000px) {
   #home { --home-edge: clamp(22px, 4.2vw, 72px) }
@@ -963,16 +1026,15 @@ td:first-child, th { color: var(--gold) }
 }
 @media (max-width: 720px), (max-aspect-ratio: 1/1) {
   #home {
-    --control: 38px;
     --home-edge: clamp(18px, 5vw, 40px);
+    --home-art-position: 73% 50%;
     align-items: flex-start;
     justify-content: center;
     background: #0a0c12;
   }
-  .home-art, .home-shade {
+  .home-art, #cover-motion, .home-shade {
     height: clamp(340px, 60svh, 650px);
   }
-  .home-art { object-position: 73% 50% }
   .home-shade {
     background:
       linear-gradient(180deg,#0a0c1275,transparent 16%,transparent 42%,#0a0c1263 65%,#0a0c12 100%),

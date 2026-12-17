@@ -2,7 +2,7 @@
 
 window.createHallMotion = function createHallMotion(canvas) {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return { show() {}, hide() {}, candles() {}, book() {}, skull() {}, clearSkull() {} };
+  if (!ctx) return { show() {}, hide() {}, candles() {}, book() {}, skull() {}, clearSkull() {}, gust() {} };
 
   // Coordinates use the original 1774 × 887 painting. Only these small areas move.
   const wicks = [
@@ -21,7 +21,7 @@ window.createHallMotion = function createHallMotion(canvas) {
   let loaded = false, started = false, visible = false, frame;
   let lastFrame = -Infinity;
   let patches = [];
-  let lit = true, flameChanged = -Infinity;
+  let lit = true, flameChanged = -Infinity, gustAt = Infinity;
   let bookTarget = 0, bookFrom = 0, bookChanged = -Infinity;
   let skullStarted = -Infinity, moon = false;
 
@@ -126,6 +126,8 @@ window.createHallMotion = function createHallMotion(canvas) {
 
   function drawCandles(time) {
     const age = Math.max(0, time - flameChanged);
+    const gustAge = time - gustAt;
+    const gust = gustAge > 0 && gustAge < .55 ? 11 * Math.sin(gustAge / .55 * Math.PI) : 0;
     for (const [i, wick] of wicks.entries()) {
       if (!reduced.matches || !lit) {
         const { patch, left, top } = patches[i];
@@ -133,7 +135,8 @@ window.createHallMotion = function createHallMotion(canvas) {
       }
       if (!reduced.matches) {
         const size = lit ? Math.min(1, Math.max(0, age - i * .025) / .16) : Math.max(0, 1 - age / .16) ** 2;
-        flame(wick, time, size, lit ? 0 : -14 * Math.min(1, age / .16));
+        const lean = lit ? gust * (wick.x < canvas.width / 2 ? -1 : 1) : -14 * Math.min(1, age / .16);
+        flame(wick, time, size, lean);
         if (!lit) smoke(wick, age, time);
       }
       if (!lit && age > .1) {
@@ -339,6 +342,7 @@ window.createHallMotion = function createHallMotion(canvas) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     lit = true;
     flameChanged = -Infinity;
+    gustAt = Infinity;
     bookFrom = bookTarget = 0;
     bookChanged = skullStarted = -Infinity;
   }
@@ -348,6 +352,10 @@ window.createHallMotion = function createHallMotion(canvas) {
   return {
     show,
     hide,
+    gust(delay) {
+      gustAt = delay === undefined ? Infinity : performance.now() / 1000 + delay;
+      wake();
+    },
     candles(on) {
       lit = on;
       flameChanged = performance.now() / 1000;

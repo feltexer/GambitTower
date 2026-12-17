@@ -20,7 +20,7 @@
   height: var(--painting-height);
   transform: translateX(-50%);
 }
-#hall-motion {
+#hall-motion, #guardian-motion {
   position: absolute;
   top: var(--hall-panorama-top, 0px);
   left: 0;

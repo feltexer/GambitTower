@@ -72,6 +72,11 @@
   const volumeLevel = () => state.sound ? state.volume / 100 : 0;
   const audio = window.createTowerAudio(volumeLevel());
   const hall = window.createMoonlitHall({ audio, translate: t });
+  const cover = window.createCoverMotion($('cover-motion'), document.querySelector('.home-art'));
+  const guardian = window.createGuardianMotion($('guardian-motion'));
+  let towerLightPending = false;
+  let resultTimer;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   function applyLanguage(code) {
     state.language = code;
@@ -125,22 +130,64 @@
     loadMatch();
   }
 
+  function towerMatchSummary(index) {
+    const stored = state.floors[index];
+    if (stored.resigned) return { ended: 'resigned' };
+    if (stored.moves.length) {
+      try {
+        const { position } = replayMatch(stored);
+        return { turn: position.turn(), ended: outcome(position, stored)?.title };
+      } catch {
+        // Opening the floor will recover the save and show the existing notice.
+      }
+    }
+    return {};
+  }
+
+  function campaignButton() {
+    if (state.wins === rivals.length) return [t('returnTower'), t('summit')];
+    const index = campaignFloor();
+    const floor = floorName(index);
+    if (offerGrimmTrial()) {
+      return [t(trial ? 'resume' : 'startClimb'), floor + ' · ' + t('grimmTrial')];
+    }
+
+    const hall = floor + ' · ' + locale.rivals[index].hall;
+    const { turn, ended } = towerMatchSummary(index);
+    if (ended) return [t('viewResult'), hall + ' · ' + t(ended)];
+    if (turn) return [t('resumeGame'), hall + ' · ' + t(turn === 'w' ? 'yourTurn' : 'homeOpponentTurn')];
+    return state.wins > 0 ? [t('openFloor', { floor: roman[index] }), locale.rivals[index].hall]
+      : [t('startClimb'), hall];
+  }
+
   function renderHome() {
-    const floor = campaignFloor();
-    const started = state.wins > 0 || state.floors.some(entry => entry.moves.length || entry.resigned);
-    $('home-campaign-title').textContent = state.wins === rivals.length ? t('returnTower')
-      : t(started ? 'continueClimb' : 'startClimb');
-    $('home-floor').textContent = state.wins === rivals.length ? t('summit')
-      : floorName(floor) + ' · ' + (offerGrimmTrial() ? t('grimmTrial') : locale.rivals[floor].hall);
+    const [title, subtitle] = campaignButton();
+    $('home-campaign-title').textContent = title;
+    $('home-floor').textContent = subtitle;
+
+    const done = state.completed.length;
+    const total = lessons.length;
+    const progress = t('homeLessonsDone', { done, total });
+    $('home-lessons').style.setProperty('--lesson-progress', done / total);
     $('home-lessons-title').textContent = t(lesson ? 'resumeLesson' : 'lessons');
-    $('home-progress').textContent = lesson ? lessonText(lesson.index).title
-      : t('lessonsDone', { done: state.completed.length, total: lessons.length });
-    $('home-wins').textContent = state.wins + ' / ' + rivals.length;
-    $('home-wins').setAttribute('aria-label', t('towerWins', { wins: state.wins, total: rivals.length }));
+    $('home-progress').textContent = lesson ? lessonText(lesson.index).title : progress;
+    $('home-lessons-summary').textContent = progress;
+    $('home-lessons-summary').hidden = !lesson;
+
+    const floors = [...$('home-floors').children];
+    const description = floors.map((marker, index) => {
+      const status = index < state.wins ? 'cleared' : index === state.wins ? 'currentFloor' : 'locked';
+      marker.dataset.status = status;
+      return floorName(index) + ' · ' + t(status);
+    });
+    $('home-floor-summary').textContent = description.join(', ');
+    cover.setWins(state.wins, towerLightPending);
+    towerLightPending = false;
   }
 
   function enterStage() {
     if (!$('stage').hidden) return false;
+    cover.setVisible(false);
     $('home').hidden = true;
     $('stage').hidden = false;
     audio.setOnBoard(true);
@@ -153,14 +200,17 @@
   }
 
   function showHome() {
+    clearTimeout(resultTimer);
     cancelSearch();
     audio.stopCues();
     audio.setOnBoard(false);
     hall.setVisible(false);
+    guardian.show(null);
     $('notice').hidden = true;
     renderHome();
     $('stage').hidden = true;
     $('home').hidden = false;
+    cover.setVisible(true);
     window.scrollTo(0, 0);
     $('home-campaign').focus({ preventScroll: true });
   }
@@ -177,20 +227,27 @@
     thinkingHint = false;
   }
 
+  function replayMatch(stored) {
+    const position = new Chess();
+    const moves = [];
+    for (const move of stored.moves) {
+      if (!move || typeof move !== 'object' || position.isGameOver()) throw Error('Invalid save');
+      moves.push(position.move(move));
+    }
+    return { position, moves };
+  }
+
   function loadMatch() {
+    clearTimeout(resultTimer);
     cancelSearch();
     $('dialog').close();
     const cameFromMenu = enterStage();
+    guardian.show(null);
     lesson = null;
     trial = null;
     clearSelection();
-    game = new Chess();
-    played = [];
     try {
-      for (const move of match().moves) {
-        if (!move || typeof move !== 'object' || game.isGameOver()) throw Error('Invalid save');
-        played.push(game.move(move));
-      }
+      ({ position: game, moves: played } = replayMatch(match()));
     } catch {
       Object.assign(match(), emptyMatch());
       game = new Chess();
@@ -203,28 +260,34 @@
     if (cameFromMenu) focusBoard();
   }
 
-  function outcome() {
-    if (match().resigned) return { win: false, title: 'resigned', cause: 'botWin' };
-    if (game.isCheckmate()) {
-      const win = game.turn() === 'b';
+  function outcome(position, stored) {
+    if (stored.resigned) return { win: false, title: 'resigned', cause: 'botWin' };
+    if (position.isCheckmate()) {
+      const win = position.turn() === 'b';
       return { win, title: win ? 'victory' : 'defeat', cause: win ? 'rivalDefeat' : 'botWin' };
     }
     let cause;
-    if (game.isStalemate()) cause = 'stalemate';
-    else if (game.isThreefoldRepetition()) cause = 'repetition';
-    else if (game.isDrawByFiftyMoves()) cause = 'fiftyMoves';
-    else if (game.isInsufficientMaterial()) cause = 'insufficientMaterial';
+    if (position.isStalemate()) cause = 'stalemate';
+    else if (position.isThreefoldRepetition()) cause = 'repetition';
+    else if (position.isDrawByFiftyMoves()) cause = 'fiftyMoves';
+    else if (position.isInsufficientMaterial()) cause = 'insufficientMaterial';
     return cause ? { win: false, title: 'draw', cause } : null;
   }
 
   function afterMove(animate) {
-    result = outcome();
-    if (result?.win && !free()) state.wins = Math.max(state.wins, state.floor + 1);
+    result = outcome(game, match());
+    if (result?.win && !free() && state.wins <= state.floor) {
+      state.wins = state.floor + 1;
+      towerLightPending = true;
+    }
     save();
     if (!result && game.turn() === 'w') lastReply = played.length;
-    render(animate);
-    if (result) showResult();
-    else startOpponent();
+    const contact = render(animate);
+    if (!result) startOpponent();
+    else if (animate && result.win && rivals[enemy()] === 'stag' && !reducedMotion.matches) {
+      // Let the final portrait settle before the result covers it.
+      resultTimer = setTimeout(showResult, (contact + .7) * 1000);
+    } else showResult();
   }
 
   function resultMessage() {
@@ -275,11 +338,27 @@
     return t('hintGeneral');
   }
 
+  function reactToMove(move, contact, guardianKey) {
+    if (move.color !== 'w') return;
+    if (guardianKey === 'raven' && game.isCheck()
+        && !played.slice(0, -1).some(previous => previous.color === 'w' && /[+#]$/.test(previous.san))) {
+      guardian.react(contact);
+    }
+    if (guardianKey === 'wolf' && move.captured === 'q') {
+      guardian.react(contact, () => {
+        hall.gust(0);
+        audio.play('ragnarGrowl');
+      });
+    }
+  }
+
   function render(animate) {
     const learning = !!lesson;
     const trialActive = !!trial;
     const practicing = learning || trialActive;
-    hall.setVisible(!practicing && rivals[enemy()] === 'wolf');
+    const guardianKey = learning ? null : trialActive ? rivals[0] : rivals[enemy()];
+    hall.setVisible(!practicing && guardianKey === 'wolf');
+    guardian.show(guardianKey);
     const solved = lesson?.solved || trialSolved();
     $('stage').classList.toggle('learning', learning);
     $('exercise').hidden = !learning;
@@ -333,7 +412,9 @@
     }
     const contact = board.render(game, { selected, options, last: played.at(-1), hint, animate, names: locale.names, t,
       target: lesson && !lesson.solved && lesson.index === 0 ? puzzle()[1].slice(2, 4) : null });
+    guardian.setDefeated(Boolean(result?.win), animate ? contact : 0);
     if (animate) {
+      if (guardianKey) reactToMove(animate, contact, guardianKey);
       const file = 'abcdefgh'.indexOf(animate.to[0]);
       const pan = (file - 3.5) * .075;
       audio.play(animate.captured ? 'capture' : 'move', {
@@ -343,6 +424,7 @@
       });
       if (solved || result?.win) audio.play('success', { delay: contact + .12 });
     }
+    return contact;
   }
 
   function play(move) {
@@ -409,6 +491,8 @@
   function undo() {
     if (lesson || trial || result || !played.length) return;
     cancelSearch();
+    guardian.clearReaction();
+    hall.gust();
     clearSelection();
     do {
       game.undo();
@@ -481,6 +565,7 @@
     cancelSearch();
     $('dialog').close();
     enterStage();
+    guardian.show(null);
     lesson = null;
     result = null;
     trial = { hintUsed: false, feedback: null, error: false };
@@ -541,6 +626,7 @@
   }
 
   function modal(title, body, kind = '') {
+    clearTimeout(resultTimer);
     cancelSearch();
     if (!$('stage').hidden) render();
     $('dialog').className = kind;
@@ -580,9 +666,9 @@
     locale.rivals.forEach((opponent, i) => {
       const locked = i > state.wins;
       const won = i < state.wins;
-      const stored = state.floors[i];
-      const info = locked ? t('locked') : won ? t('cleared') : stored.resigned ? t('result')
-        : stored.moves.length ? t('resume') : locale.levels[i];
+      const { turn, ended } = locked || won ? {} : towerMatchSummary(i);
+      const info = locked ? t('locked') : won ? t('cleared') : ended ? t(ended)
+        : turn ? t('resume') : locale.levels[i];
       const button = action('', () => {
         if (locked) return;
         openFloor(i);
@@ -862,4 +948,5 @@
     $('home-embers').append(ember);
   }
   applyLanguage(state.language);
+  cover.setVisible(true);
 })();

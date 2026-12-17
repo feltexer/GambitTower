@@ -10,7 +10,7 @@ Open **Settings** with the gear in the main menu or at the board to choose Engli
 
 ## Play
 
-- **Tower.** Chip plays White. Win a full game to unlock the next floor. The crest opens the tower map. Returning to the main menu saves your game.
+- **Tower.** Chip plays White. Win a full game to unlock the next floor. The crest opens the tower map. The main menu shows the next floor or the status of your saved game. A tower victory adds an embroidered emblem to Chip’s cloak and lights the way up.
 - **Grimm’s Trial.** This optional warm-up appears before the first tower game. Give check and attack the rook with one knight move. After Grimm responds, take his rook. Ask for a hint twice to reveal the move. You can skip the trial or replay it from the tower map.
 - **Lessons.** Start with First steps if you are new to chess. Each of the 11 lessons has two puzzles and allows retries. You can resume an open lesson from the main menu until you close the page.
 - **Play the bot.** Choose any guardian and difficulty. Free play keeps its own game. Wins in this mode leave your tower progress as it is.
@@ -34,6 +34,7 @@ Game moves, completed lessons, trial completion or skip, language, and sound use
 - `index.html` and `style.css` lay out the scenes and menus.
 - `board.js` projects the board, draws its grain, and animates the pieces.
 - `arena.js` and `arena.css` connect the Moonlit Hall’s props to input and sound. `prop-motion.js` draws the flickering flame, cover and jaw over the original painting.
+- `scene-motion.js` animates the cover and guardian portraits from the original paintings. Grimm reacts to his first check, Ragnar reacts when you capture his queen, and the Bone King’s eyes fade when you checkmate him. The browser’s reduced-motion preference uses still poses.
 - `content.js` holds positions and solutions for the lessons and Grimm’s Trial. Mate puzzles accept any mate.
 - `locales/` holds English and Ukrainian text for the interface, dialogue and exercises.
 - `audio.js` plays the original Tower Vigil theme at the board and mixes the effects and room ambience. The sound controls in Settings apply to all three. Rerender the theme with `python tools/render_score.py assets/tower-vigil.wav`.

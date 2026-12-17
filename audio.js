@@ -116,6 +116,17 @@ window.createTowerAudio = function createTowerAudio(volume) {
       resonance(out, .09, brass, 146.83, .20, .14);
       resonance(out, .28, brass, 220, .115, .19);
     } },
+    ragnarGrowl: { length: .66, send: .32, takes: 2, render(out) {
+      // A low, voiced rumble with uneven breath through the teeth.
+      texture(out, 0, .61, 110, 1250, .20, .29);
+      for (let i = 0; i < out.length; i++) {
+        const time = i / rate;
+        const breath = Math.min(1, time / .075) * Math.max(0, 1 - time / .64) ** 1.45;
+        const pitch = 2 * Math.PI * (81 * time - 18 * time * time);
+        const throat = Math.sin(pitch) + .43 * Math.sin(2 * pitch) + .24 * Math.sin(3 * pitch);
+        out[i] += .11 * breath * throat * (.73 + .27 * Math.sin(time * 92));
+      }
+    } },
     success: { length: 1.74, send: .54, takes: 1, render(out) {
       resonance(out, 0, brass, 293.66, .38, .008);
       resonance(out, .18, brass, 440, .31, .011);

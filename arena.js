@@ -121,5 +121,5 @@ window.createMoonlitHall = function createMoonlitHall({ audio, translate }) {
     feedback.textContent = message ? translate(message) : '';
   }
 
-  return { setVisible, updateLanguage, dismissNote };
+  return { setVisible, updateLanguage, dismissNote, gust: motion.gust };
 };
