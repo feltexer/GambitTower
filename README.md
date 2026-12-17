@@ -14,7 +14,7 @@ The language menu in the upper right offers English and Ukrainian. English is th
 - **Grimm’s Trial.** This optional warm-up appears before the first tower game. Give check and attack the rook with one knight move. After Grimm responds, take his rook. Ask for a hint twice to reveal the move. You can skip the trial or replay it from the tower map.
 - **Lessons.** Start with First steps if you are new to chess. Each of the 11 lessons has two puzzles and allows retries. You can resume an open lesson from the main menu until you close the page.
 - **Play the bot.** Choose any guardian and difficulty. Free play keeps its own game. Wins in this mode leave your tower progress as it is.
-- **Explore the Moonlit Hall.** Choose Ragnar the Werewolf in free play or reach Floor II. Click the props in the illustration to discover their reactions. They also work with Tab and Enter.
+- **Explore the Moonlit Hall.** Choose Ragnar the Werewolf in free play or reach Floor II. Click the props in the illustration to discover their reactions. They also work with Tab and Enter. The scene uses the original painting as the source for moving parts.
 
 Select a piece and its destination or drag the piece. Dots mark open destinations and rings mark captures. To castle, move the king two squares. When a pawn promotes, choose the new piece.
 
@@ -33,7 +33,7 @@ Game moves, completed lessons, trial completion or skip, language, and sound use
 
 - `index.html` and `style.css` lay out the scenes and menus.
 - `board.js` projects the board, draws its grain, and animates the pieces.
-- `arena.js` and `arena.css` add sound and prop interactions to the Moonlit Hall.
+- `arena.js` and `arena.css` connect the Moonlit Hall’s props to input and sound. `prop-motion.js` draws the flickering flame, cover and jaw over the original painting.
 - `content.js` holds positions and solutions for the lessons and Grimm’s Trial. Mate puzzles accept any mate.
 - `locales/` holds English and Ukrainian text for the interface, dialogue and exercises.
 - `game.js` manages scenes, games, audio, saves and dialogs.

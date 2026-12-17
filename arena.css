@@ -20,6 +20,15 @@
   height: var(--painting-height);
   transform: translateX(-50%);
 }
+#hall-motion {
+  position: absolute;
+  top: var(--hall-panorama-top, 0px);
+  left: 0;
+  width: 100%;
+  height: var(--painting-height);
+  pointer-events: none;
+}
+.live-props .candle-smoke, .live-props .skull-eye { display: none }
 .hall-effects { z-index: 0 }
 .hall-props { z-index: 2 }
 
@@ -36,6 +45,7 @@
 }
 #hall-candles { --prop-x: 11.4%; --prop-y: 26.5%; --prop-width: 13%; --prop-height: 34% }
 #hall-book { --prop-x: 7%; --prop-y: 52.6%; --prop-width: 12%; --prop-height: 16% }
+#hall-book[aria-expanded=true] { --prop-y: 47.5%; --prop-height: 23.8% }
 #hall-skull { --prop-x: 92.4%; --prop-y: 49%; --prop-width: 12.5%; --prop-height: 20% }
 
 .hall-prop:focus-visible {

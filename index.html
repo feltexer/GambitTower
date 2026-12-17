@@ -16,6 +16,7 @@
   <script defer src="locales/uk.js"></script>
   <script defer src="bot.js"></script>
   <script defer src="board.js"></script>
+  <script defer src="prop-motion.js"></script>
   <script defer src="arena.js"></script>
   <script defer src="game.js"></script>
 </head>
@@ -82,7 +83,10 @@
   </main>
 
   <main id="stage" hidden>
-    <div class="room" aria-hidden="true"><div id="painting"></div></div>
+    <div class="room" aria-hidden="true">
+      <div id="painting"></div>
+      <canvas id="hall-motion"></canvas>
+    </div>
     <div class="shadows" aria-hidden="true"></div>
     <div id="dust" aria-hidden="true"></div>
     <div id="moonlit-hall" hidden>

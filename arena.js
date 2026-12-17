@@ -8,7 +8,11 @@ window.createMoonlitHall = function createMoonlitHall({ sound, translate }) {
   const note = document.getElementById('hall-note');
   const close = document.getElementById('hall-note-close');
   const feedback = document.getElementById('hall-feedback');
+  const motion = window.createHallMotion(document.getElementById('hall-motion'));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let dark = false;
+  let bookOpen = false;
+  let noteTimer;
   let echoTimer;
   let echoing = false;
   let message;
@@ -22,18 +26,36 @@ window.createMoonlitHall = function createMoonlitHall({ sound, translate }) {
     dark = dim;
     root.classList.toggle('dimmed', dark);
     candles.setAttribute('aria-pressed', String(dark));
+    motion.candles(!dark);
   }
 
   function setNote(open, focus = false) {
-    note.hidden = !open;
-    book.setAttribute('aria-expanded', String(open));
-    if (focus) (open ? close : book).focus({ preventScroll: true });
+    clearTimeout(noteTimer);
+    bookOpen = open;
+    motion.book(open);
+    if (!open) {
+      note.hidden = true;
+      book.setAttribute('aria-expanded', 'false');
+      if (focus) book.focus({ preventScroll: true });
+      return;
+    }
+    function reveal() {
+      if (!bookOpen || root.hidden) return;
+      note.hidden = false;
+      book.setAttribute('aria-expanded', 'true');
+      if (focus && (document.activeElement === book || document.activeElement === document.body)) {
+        close.focus({ preventScroll: true });
+      }
+    }
+    if (reduced.matches) reveal();
+    else noteTimer = setTimeout(reveal, 420);
   }
 
   function clearEcho() {
     clearTimeout(echoTimer);
     root.removeAttribute('data-echo');
     echoing = false;
+    motion.clearSkull();
   }
 
   candles.addEventListener('click', () => {
@@ -43,7 +65,7 @@ window.createMoonlitHall = function createMoonlitHall({ sound, translate }) {
   });
 
   book.addEventListener('click', () => {
-    setNote(note.hidden, true);
+    setNote(!bookOpen, true);
     sound('folio');
   });
 
@@ -56,13 +78,14 @@ window.createMoonlitHall = function createMoonlitHall({ sound, translate }) {
     if (echoing) return;
     echoing = true;
     root.dataset.echo = dark ? 'moon' : 'ember';
-    sound(dark ? 'moon' : 'knock');
+    motion.skull(dark);
+    sound(dark ? 'moon' : 'knock', reduced.matches || dark ? 0 : .12);
     tell(dark ? 'hallMoonEcho' : 'hallKnock');
     echoTimer = setTimeout(clearEcho, 1850);
   });
 
   function dismissNote() {
-    if (root.hidden || note.hidden) return false;
+    if (root.hidden || !bookOpen) return false;
     setNote(false, true);
     return true;
   }
@@ -70,9 +93,18 @@ window.createMoonlitHall = function createMoonlitHall({ sound, translate }) {
   function setVisible(visible) {
     if (visible === !root.hidden) return;
     root.hidden = !visible;
-    if (visible) return;
-    setNote(false);
-    extinguish(false);
+    if (visible) {
+      motion.show();
+      return;
+    }
+    motion.hide();
+    clearTimeout(noteTimer);
+    bookOpen = false;
+    note.hidden = true;
+    book.setAttribute('aria-expanded', 'false');
+    dark = false;
+    root.classList.remove('dimmed');
+    candles.setAttribute('aria-pressed', 'false');
     clearEcho();
     message = null;
     feedback.textContent = '';
