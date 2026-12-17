@@ -16,7 +16,8 @@
   const emptyMatch = () => ({ moves: [], resigned: false });
   const cleanStart = () => ({
     mode: 'tower', floor: 0, wins: 0, floors: rivals.map(emptyMatch),
-    free: { ...emptyMatch(), enemy: 0, level: 0 }, completed: [], sound: true, language: defaultLanguage, grimmTrialSeen: false
+    free: { ...emptyMatch(), enemy: 0, level: 0 }, completed: [],
+    sound: true, volume: 100, language: defaultLanguage, grimmTrialSeen: false
   });
 
   function restore() {
@@ -30,6 +31,8 @@
           && data.floors.length === rivals.length && [...data.floors, data.free].every(m => Array.isArray(m.moves))) {
         data.completed = lessons.map((_, i) => i).filter(i => data.completed.includes(i));
         data.language = supports(data.language) ? data.language : defaultLanguage;
+        data.sound = data.sound !== false;
+        data.volume = Number.isInteger(data.volume) ? Math.min(100, Math.max(0, data.volume)) : 100;
         data.grimmTrialSeen = data.grimmTrialSeen === true;
         return data;
       }
@@ -66,7 +69,8 @@
   let game, played, selected, options, hint, result, lesson, trial, pending;
   let thinkingHint = false;
   let lastReply = 0;
-  const audio = window.createTowerAudio(state.sound);
+  const volumeLevel = () => state.sound ? state.volume / 100 : 0;
+  const audio = window.createTowerAudio(volumeLevel());
   const hall = window.createMoonlitHall({ audio, translate: t });
 
   function applyLanguage(code) {
@@ -74,7 +78,6 @@
     locale = locales[code];
     document.documentElement.lang = code;
     document.title = t('pageTitle');
-    $('language').value = code;
 
     for (const element of document.querySelectorAll('[data-text]')) {
       element.textContent = t(element.dataset.text);
@@ -83,6 +86,7 @@
       element.setAttribute('aria-label', t(element.dataset.label));
     }
     $('tower').title = t('openTower');
+    $('home-button').title = t('homeMenu');
     $('chip-portrait').alt = t('chipPortrait');
     $('hint').title = t('hint') + ' (H)';
     $('undo').title = t('undo') + ' (U)';
@@ -92,7 +96,6 @@
     $('hall-note-close').title = t('close');
     hall.updateLanguage();
     if (!$('notice').hidden && noticeMessage) $('notice').textContent = t(noticeMessage);
-    volume();
     renderHome();
   }
 
@@ -136,7 +139,6 @@
 
   function enterStage() {
     if (!$('stage').hidden) return false;
-    $('game-nav').append($('preferences'));
     $('home').hidden = true;
     $('stage').hidden = false;
     audio.setOnBoard(true);
@@ -155,19 +157,10 @@
     hall.setVisible(false);
     $('notice').hidden = true;
     renderHome();
-    $('home-settings').append($('preferences'));
     $('stage').hidden = true;
     $('home').hidden = false;
     window.scrollTo(0, 0);
     $('home-campaign').focus({ preventScroll: true });
-  }
-
-  function volume() {
-    const label = t(state.sound ? 'mute' : 'unmute');
-    $('volume').title = label;
-    $('volume').setAttribute('aria-label', label);
-    $('volume').setAttribute('aria-pressed', String(state.sound));
-    $('volume').innerHTML = icon(state.sound ? 'sound' : 'mute');
   }
 
   function clearSelection() {
@@ -600,6 +593,63 @@
     action(t('openLessons'), showLessons, 'link');
   }
 
+  function showSettings() {
+    modal(t('settings'), `
+      <div class="setting-row">
+        <label for="language" data-text="language">${t('language')}</label>
+        <select id="language" class="metal">
+          <option value="en" lang="en">English</option>
+          <option value="uk" lang="uk">Українська</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label for="sound-enabled" data-text="sound">${t('sound')}</label>
+        <input id="sound-enabled" type="checkbox">
+      </div>
+      <div class="setting-row volume-setting">
+        <label for="master-volume" data-text="volume">${t('volume')}</label>
+        <output id="volume-value" for="master-volume" aria-hidden="true"></output>
+        <input id="master-volume" type="range" min="0" max="100">
+      </div>
+    `, 'settings');
+    $('modal-heading').dataset.text = 'settings';
+
+    const language = $('language');
+    language.value = state.language;
+    language.onchange = () => {
+      if (!supports(language.value)) return;
+      applyLanguage(language.value);
+      save();
+    };
+
+    const sound = $('sound-enabled');
+    sound.checked = state.sound;
+    sound.onchange = () => {
+      state.sound = sound.checked;
+      audio.setVolume(volumeLevel());
+      save();
+      audio.play('move');
+    };
+
+    const slider = $('master-volume');
+    const value = $('volume-value');
+    function showVolume() {
+      value.value = state.volume + '%';
+      slider.setAttribute('aria-valuetext', value.value);
+    }
+    slider.value = state.volume;
+    showVolume();
+    slider.oninput = () => {
+      state.volume = slider.valueAsNumber;
+      showVolume();
+      audio.setVolume(volumeLevel());
+    };
+    slider.onchange = () => {
+      save();
+      audio.play('move');
+    };
+  }
+
   function showDuel() {
     let pick = free() || state.free.moves.length ? state.free.enemy : enemy();
     let difficulty = free() || state.free.moves.length ? state.free.level : level();
@@ -752,6 +802,7 @@
     }, 'link');
   };
   $('home-button').onclick = showHome;
+  $('home-settings').onclick = showSettings;
   $('home-campaign').onclick = () => {
     if (state.wins === rivals.length) return showTower();
     openFloor(campaignFloor());
@@ -765,27 +816,11 @@
   $('home-duel').onclick = showDuel;
   $('home-map').onclick = showTower;
   $('tower').onclick = showTower;
-  $('duel').onclick = showDuel;
-  $('lessons').onclick = showLessons;
   $('return').onclick = returnToMatch;
   $('skip-trial').onclick = finishTrial;
   $('log').onclick = history;
   $('hint').onclick = suggest;
   $('undo').onclick = undo;
-  $('volume').onclick = () => {
-    state.sound = !state.sound;
-    audio.setEnabled(state.sound);
-    volume();
-    save();
-    if (state.sound) audio.play('move');
-  };
-  $('language').addEventListener('change', event => {
-    const code = event.target.value;
-    if (!supports(code)) return;
-    applyLanguage(code);
-    save();
-    if (!$('stage').hidden) render();
-  });
   $('close').onclick = dismiss;
   $('dialog').addEventListener('cancel', e => { e.preventDefault(); dismiss(); });
   $('dialog').addEventListener('click', e => {
@@ -794,7 +829,7 @@
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) dismiss();
   });
   document.addEventListener('keydown', e => {
-    if ($('stage').hidden || $('dialog').open || e.target === $('language')
+    if ($('stage').hidden || $('dialog').open
         || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.code === 'KeyH') suggest();
     if (e.code === 'KeyU') undo();

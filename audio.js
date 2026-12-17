@@ -1,8 +1,9 @@
 'use strict';
 
 // Original material sounds synthesized offline in the browser as short PCM buffers.
-window.createTowerAudio = function createTowerAudio(enabled) {
+window.createTowerAudio = function createTowerAudio(volume) {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
+  const effectsGain = .84;
   const rate = 24000;
   const wood = [[178, .50, .016], [346, .34, .011], [588, .24, .008], [989, .16, .005], [1717, .12, .003]];
   const bone = [[291, .41, .019], [632, .39, .012], [1081, .32, .008], [2013, .19, .004]];
@@ -157,7 +158,7 @@ window.createTowerAudio = function createTowerAudio(enabled) {
         reflections.normalize = false;
         reflections.buffer = roomResponse(audio);
         reflections.connect(output);
-        output.gain.value = .84;
+        output.gain.value = effectsGain * volume;
         output.connect(audio.destination);
         context = audio;
         master = output;
@@ -169,7 +170,7 @@ window.createTowerAudio = function createTowerAudio(enabled) {
   }
 
   function play(kind, { delay = 0, pan = cues[kind].pan ?? 0, piece } = {}) {
-    if (!enabled || document.hidden || !open()) return;
+    if (!volume || document.hidden || !open()) return;
     const cue = cues[kind];
     const weight = pieceWeight[piece] ?? 0;
     // Rotate through different strikes before applying subtle playback variation.
@@ -219,7 +220,7 @@ window.createTowerAudio = function createTowerAudio(enabled) {
   }
 
   function updateAmbience() {
-    const wanted = enabled && inHall && !document.hidden;
+    const wanted = volume > 0 && inHall && !document.hidden;
     if (wanted && !ambience && open()) {
       if (!ambienceBuffer) {
         ambienceBuffer = context.createBuffer(1, rate * 6, rate);
@@ -258,7 +259,7 @@ window.createTowerAudio = function createTowerAudio(enabled) {
   }
 
   function updateScore() {
-    if (!enabled || !onBoard || document.hidden) {
+    if (!volume || !onBoard || document.hidden) {
       score?.pause();
       return;
     }
@@ -266,13 +267,14 @@ window.createTowerAudio = function createTowerAudio(enabled) {
       score = new Audio('assets/tower-vigil.wav');
       score.loop = true;
     }
+    score.volume = volume;
     if (score.paused) score.play().catch(() => {});
   }
 
   function updateOutput() {
-    const audible = enabled && !document.hidden;
-    if (master) master.gain.setTargetAtTime(audible ? .84 : 0, context.currentTime, .006);
-    if (!audible) stopCues();
+    const level = document.hidden ? 0 : volume;
+    if (master) master.gain.setTargetAtTime(effectsGain * level, context.currentTime, .006);
+    if (!level) stopCues();
     updateAmbience();
     updateScore();
   }
@@ -292,8 +294,8 @@ window.createTowerAudio = function createTowerAudio(enabled) {
       if (!visible) stopCues();
       updateAmbience();
     },
-    setEnabled(value) {
-      enabled = value;
+    setVolume(value) {
+      volume = value;
       updateOutput();
     }
   };

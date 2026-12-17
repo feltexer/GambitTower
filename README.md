@@ -6,7 +6,7 @@ Chip is a Chihuahua in a red cloak. Beat Grimm the Raven, Ragnar the Werewolf, a
 
 If you received a ZIP, extract the whole archive. Open `index.html` in a modern browser. Keep the rest of the files beside it. The game runs offline without a server or installation.
 
-The language menu in the upper right offers English and Ukrainian. English is the default. Your choice is saved in the browser.
+Open **Settings** from the main menu to choose English or Ukrainian, mute sound, or adjust the overall volume. The browser remembers your preferences. English is the default.
 
 ## Play
 
@@ -36,7 +36,7 @@ Game moves, completed lessons, trial completion or skip, language, and sound use
 - `arena.js` and `arena.css` connect the Moonlit Hall’s props to input and sound. `prop-motion.js` draws the flickering flame, cover and jaw over the original painting.
 - `content.js` holds positions and solutions for the lessons and Grimm’s Trial. Mate puzzles accept any mate.
 - `locales/` holds English and Ukrainian text for the interface, dialogue and exercises.
-- `audio.js` plays the original Tower Vigil theme at the board and mixes the effects and room ambience. The sound button controls all three. Rerender the theme with `python tools/render_score.py assets/tower-vigil.wav`.
+- `audio.js` plays the original Tower Vigil theme at the board and mixes the effects and room ambience. The sound controls in Settings apply to all three. Rerender the theme with `python tools/render_score.py assets/tower-vigil.wav`.
 - `game.js` manages scenes, games, saves and dialogs.
 - `bot.js` runs offline. Easy sometimes picks a random legal move. Medium searches up to two plies. Hard searches up to four within its time budget. These levels have no measured ratings.
 - [ART.md](ART.md) lists the artwork and image generation prompts.

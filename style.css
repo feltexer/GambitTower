@@ -35,7 +35,7 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 button:disabled { cursor: default }
-button:focus-visible, select:focus-visible { outline: 2px solid #ffe6a1; outline-offset: 4px }
+button:focus-visible, select:focus-visible, .settings input:focus-visible { outline: 2px solid #ffe6a1; outline-offset: 4px }
 svg {
   width: 1.24em;
   height: 1.24em;
@@ -115,7 +115,7 @@ header {
   align-items: flex-start;
   pointer-events: none;
 }
-header button, header select { pointer-events: auto }
+header button { pointer-events: auto }
 #tower { display: flex; gap: .83em; text-align: left; text-shadow: var(--shadow) }
 #tower img {
   height: clamp(86px, 12.6vh, 154px);
@@ -141,14 +141,8 @@ header button, header select { pointer-events: auto }
 }
 .floor { margin-top: .32em }
 .floor svg { width: .95em; height: .95em }
-nav, #tools, #preferences { display: flex; gap: .55em }
-nav { margin-top: clamp(15px, 3.65vh, 58px) }
-#language {
-  display: block;
-  padding-inline: .62em .44em;
-  cursor: pointer;
-}
-#language option { color: var(--ivory); background: #191210 }
+#tools { display: flex; gap: .55em }
+#home-button { margin-top: clamp(15px, 3.65vh, 58px) }
 .metal {
   position: relative;
   display: inline-flex;
@@ -550,6 +544,24 @@ dialog[open] { animation: reveal .19s ease-out }
 #modal p { color: #dfc7a6; margin-bottom: 1em }
 #modal > .metal { width: 100%; margin-top: .5em }
 #modal .eyebrow { justify-content: center; margin: 1.3em 0 .6em; font-size: .79em }
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  min-height: 3rem;
+  padding-block: .45rem;
+  text-align: left;
+}
+.setting-row + .setting-row { border-top: 1px solid #90613866 }
+.setting-row label { cursor: pointer }
+.settings input { accent-color: var(--gold); cursor: pointer }
+#language { padding-inline: .65em; cursor: pointer }
+#language option { color: var(--ivory); background: #191210 }
+#sound-enabled { width: 1.15rem; height: 1.15rem; margin: 0 .2rem 0 0 }
+.volume-setting { flex-wrap: wrap; row-gap: .15rem }
+#volume-value { color: var(--gold); font-variant-numeric: tabular-nums }
+#master-volume { width: 100%; height: 1.6rem; margin: 0 }
 .link { display: block; margin: .83em auto 0; color: var(--gold); padding: .3em }
 .link:hover { color: #fff0c5; text-decoration: underline }
 .choice {
@@ -639,8 +651,6 @@ td:first-child, th { color: var(--gold) }
 }
 @media (max-width: 950px) {
   #stage { --side: 2.2vw; --control: 36px }
-  nav, #preferences { gap: .42em }
-  nav .metal { font-size: 14px; padding: .45em .7em }
   #tower { gap: .5em }
   #tower strong { font-size: 23px }
   #tower img { height: 78px }
@@ -709,10 +719,7 @@ td:first-child, th { color: var(--gold) }
   #tower img { height: clamp(47px, 15vw, 69px) }
   #tower { gap: .35em }
   .floor { font-size: 10px; letter-spacing: .06em }
-  nav { margin-top: 12px }
-  nav, #preferences { gap: 5px }
-  nav .metal { font: 14px/1 Alegreya, serif; padding: .35em .52em }
-  nav .metal:not(.square) svg { display: none }
+  #home-button { margin-top: 12px }
   .player strong { font-size: 1.17em }
   .player small { font-size: .8em }
   .player { gap: .52em }
@@ -737,18 +744,9 @@ td:first-child, th { color: var(--gold) }
   #enemies button, #levels button { font-size: .88em }
   #promotions .choice { font-size: .8em }
 }
-@media (max-width: 560px) {
-  header nav {
-    position: absolute;
-    top: clamp(50px, 15vw, 66px);
-    right: 0;
-    margin-top: 0;
-  }
-}
 @media (max-width: 390px) {
   #tower img { height: 42px }
   #tower { gap: .25em }
-  nav .metal { font-size: 13px; padding-inline: .38em }
   #actions #hint svg, .player small { display: none }
   .player strong { font-size: 16px }
   #speech { width: 92%; font-size: 14px }
@@ -759,7 +757,7 @@ td:first-child, th { color: var(--gold) }
 }
 @media (max-height: 660px) and (min-aspect-ratio: 11/10) {
   #stage { --control: 35px; min-height: 480px }
-  nav { margin-top: 11px }
+  #home-button { margin-top: 11px }
   #tower img { height: 62px }
   #tower strong { font-size: 21px; margin-top: 11px }
   #speech { left: auto; right: 5%; top: 24%; width: 30%; font-size: 14px; padding: .5em .8em }
@@ -841,8 +839,8 @@ td:first-child, th { color: var(--gold) }
   top: clamp(18px, 3.2vh, 40px);
   right: clamp(16px, 3.4vw, 60px);
   z-index: 1;
+  font-size: .83rem;
 }
-#home-settings .metal { font-size: .83rem }
 .menu-lines {
   width: 1.06em;
   height: .86em;
