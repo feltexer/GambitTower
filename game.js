@@ -2,9 +2,9 @@
 
 (() => {
   const { Chess } = window.ChessLib;
-  const { rivals, lessons } = window.towerContent;
+  const { rivals, lessons, grimmTrial } = window.towerContent;
   const locales = window.towerLocales;
-  const defaultLanguage = 'ru';
+  const defaultLanguage = 'en';
   const supports = code => typeof code === 'string' && Object.hasOwn(locales, code);
   let locale = locales[defaultLanguage];
   const t = (key, values = {}) => locale.ui[key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
@@ -16,7 +16,7 @@
   const emptyMatch = () => ({ moves: [], resigned: false });
   const cleanStart = () => ({
     mode: 'tower', floor: 0, wins: 0, floors: rivals.map(emptyMatch),
-    free: { ...emptyMatch(), enemy: 0, level: 0 }, completed: [], sound: true, language: defaultLanguage
+    free: { ...emptyMatch(), enemy: 0, level: 0 }, completed: [], sound: true, language: defaultLanguage, grimmTrialSeen: false
   });
 
   function restore() {
@@ -30,6 +30,7 @@
           && data.floors.length === rivals.length && [...data.floors, data.free].every(m => Array.isArray(m.moves))) {
         data.completed = lessons.map((_, i) => i).filter(i => data.completed.includes(i));
         data.language = supports(data.language) ? data.language : defaultLanguage;
+        data.grimmTrialSeen = data.grimmTrialSeen === true;
         return data;
       }
     } catch { /* Start locally if the browser blocks storage or the save is unreadable. */ }
@@ -62,7 +63,7 @@
   const floorName = index => t('floor', { floor: roman[index] });
   const level = () => free() ? state.free.level : state.floor;
   const board = window.createBoard(select);
-  let game, played, selected, options, hint, result, lesson, pending;
+  let game, played, selected, options, hint, result, lesson, trial, pending;
   let thinkingHint = false;
   let lastReply = 0;
   let audio;
@@ -96,13 +97,33 @@
     return Math.min(state.wins, rivals.length - 1);
   }
 
+  function offerGrimmTrial() {
+    const first = state.floors[0];
+    return !state.grimmTrialSeen && state.wins === 0 && !first.moves.length && !first.resigned;
+  }
+
+  function openFloor(index) {
+    if (index === 0 && offerGrimmTrial()) {
+      if (!trial) return startGrimmTrial();
+      const cameFromMenu = enterStage();
+      $('dialog').close();
+      render();
+      startOpponent();
+      if (cameFromMenu) focusBoard();
+      return;
+    }
+    state.floor = index;
+    state.mode = 'tower';
+    loadMatch();
+  }
+
   function renderHome() {
     const floor = campaignFloor();
     const started = state.wins > 0 || state.floors.some(entry => entry.moves.length || entry.resigned);
     $('home-campaign-title').textContent = state.wins === rivals.length ? t('returnTower')
       : t(started ? 'continueClimb' : 'startClimb');
     $('home-floor').textContent = state.wins === rivals.length ? t('summit')
-      : floorName(floor) + ' · ' + locale.rivals[floor].hall;
+      : floorName(floor) + ' · ' + (offerGrimmTrial() ? t('grimmTrial') : locale.rivals[floor].hall);
     $('home-lessons-title').textContent = t(lesson ? 'resumeLesson' : 'lessons');
     $('home-progress').textContent = lesson ? lessonText(lesson.index).title
       : t('lessonsDone', { done: state.completed.length, total: lessons.length });
@@ -182,6 +203,7 @@
     $('dialog').close();
     const cameFromMenu = enterStage();
     lesson = null;
+    trial = null;
     clearSelection();
     game = new Chess();
     played = [];
@@ -243,10 +265,21 @@
     return phrases[(lastReply / 2 - 1) % phrases.length];
   }
 
+  function trialSolved() {
+    return !!trial && played.length === grimmTrial.moves.length;
+  }
+
+  function trialLine() {
+    if (trialSolved()) return t('trialSuccessLine');
+    if (game.turn() === 'b') return t('trialReplyLine');
+    return t(played.length ? 'trialCaptureLine' : 'trialForkLine');
+  }
+
   function status() {
+    if (trialSolved()) return t('trialComplete');
     if (lesson) return t(lesson.solved ? 'correct' : 'yourTurn');
     if (result) return t(result.title);
-    if (game.turn() === 'b') return t(game.isCheck() ? 'theirCheck' : 'theirTurn');
+    if (game.turn() === 'b') return t(trial ? 'trialWaiting' : game.isCheck() ? 'theirCheck' : 'theirTurn');
     if (thinkingHint) return t('searching');
     if (hint) return locale.names[hint.piece] + '  ' + hint.from + ' → ' + hint.to;
     return t(game.isCheck() ? 'yourCheck' : 'yourTurn');
@@ -266,6 +299,9 @@
 
   function render(animate) {
     const learning = !!lesson;
+    const trialActive = !!trial;
+    const practicing = learning || trialActive;
+    const solved = lesson?.solved || trialSolved();
     $('stage').classList.toggle('learning', learning);
     $('exercise').hidden = !learning;
     if (learning) {
@@ -279,25 +315,32 @@
       $('mastery').max = lessons[lesson.index].puzzles.length;
       $('mastery').value = lesson.step + Number(lesson.solved);
     }
-    const tip = !learning && !!hint;
-    $('floor').textContent = free() ? t('freeMatch') : t('floorOf', { floor: roman[state.floor], total: roman.at(-1) });
-    $('rival').textContent = tip ? t('hint') : rival().name;
+    const tip = !practicing && !!hint;
+    $('floor').textContent = trialActive ? t('grimmTrial') : free() ? t('freeMatch')
+      : t('floorOf', { floor: roman[state.floor], total: roman.at(-1) });
+    $('rival').textContent = trialActive ? locale.rivals[0].name : tip ? t('hint') : rival().name;
     $('strength').textContent = locale.levels[level()];
-    const quote = learning ? '' : opponentLine();
+    const quote = learning ? '' : trialActive ? trialLine() : opponentLine();
     if ($('quote').textContent !== quote) $('quote').textContent = quote;
-    $('strength').hidden = tip;
+    $('strength').hidden = tip || trialActive;
     $('quote').hidden = tip;
     $('advice').hidden = !tip;
     if (tip) $('advice').textContent = explainHint(hint);
+    $('trial-feedback').hidden = !trial?.feedback;
+    if (trial?.feedback) {
+      $('trial-feedback').textContent = t(trial.feedback);
+      $('trial-feedback').classList.toggle('error', trial.error);
+    }
     $('speech').hidden = learning;
-    $('tools').hidden = learning;
+    $('tools').hidden = practicing;
     $('return').hidden = !learning;
-    $('hint').hidden = !!result || !!lesson?.solved;
+    $('skip-trial').hidden = !trialActive || solved;
+    $('hint').hidden = !!result || solved;
     $('hint').disabled = thinkingHint || game.turn() !== 'w';
     $('undo').disabled = !played.length || !!result;
     $('resign').disabled = !!result;
-    $('advance').hidden = !lesson?.solved && !result;
-    $('advance').innerHTML = t(result ? 'result' : 'next') + icon('next');
+    $('advance').hidden = !solved && !result;
+    $('advance').innerHTML = t(trialActive ? 'playGrimm' : result ? 'result' : 'next') + icon('next');
     $('status').textContent = status();
     $('status').classList.toggle('alert', game.isCheck() && !result && !lesson?.solved);
     $('captures').replaceChildren();
@@ -316,6 +359,7 @@
   function play(move) {
     clearSelection();
     const actual = game.move(move);
+    if (trial) return playTrial(actual);
     if (lesson) {
       const correct = lessons[lesson.index].mate ? game.isCheckmate() : actual.lan === puzzle()[1];
       if (!correct) {
@@ -345,7 +389,7 @@
     options = game.moves({ square: sq, verbose: true });
   }
   function select(sq, from) {
-    if (result || lesson?.solved || game.turn() !== 'w' || $('dialog').open) return;
+    if (result || lesson?.solved || trialSolved() || game.turn() !== 'w' || $('dialog').open) return;
     cancelSearch();
     if (from && game.get(from)?.color === 'w') {
       clearSelection();
@@ -359,6 +403,7 @@
         if (!options.length) {
           const message = game.isCheck() ? 'defendKing' : 'noMoves';
           if (lesson) lesson.feedback = message;
+          else if (trial) trialFeedback(message, true);
           else notify(message);
         }
       }
@@ -367,6 +412,7 @@
       if (move?.promotion) return promote(move);
       if (move) return play(move);
       if (lesson) lesson.feedback = selected ? 'illegal' : 'chooseWhite';
+      else if (trial) trialFeedback(selected ? 'illegal' : 'chooseWhite', true);
       else if (!selected) notify('chooseToSee');
       else if (!options.length) notify('noMoves');
     }
@@ -374,7 +420,7 @@
   }
 
   function undo() {
-    if (lesson || result || !played.length) return;
+    if (lesson || trial || result || !played.length) return;
     cancelSearch();
     clearSelection();
     do {
@@ -415,8 +461,9 @@
     else play(move);
   }
   function startOpponent() {
-    if ($('stage').hidden || lesson || result || $('dialog').open || pending) return;
-    if (game.turn() === 'b') search(false);
+    if ($('stage').hidden || lesson || result || $('dialog').open || pending || game.turn() !== 'b') return;
+    if (trial) replyInTrial();
+    else search(false);
   }
   function showHint(move) {
     choose(move.from);
@@ -425,14 +472,86 @@
     render();
   }
   function suggest() {
-    if (game.turn() !== 'w' || result || lesson?.solved || thinkingHint) return;
-    if (lesson) {
+    if (game.turn() !== 'w' || result || lesson?.solved || trialSolved() || thinkingHint) return;
+    if (trial) {
+      const isCapture = played.length > 0;
+      const reveal = trial.hintUsed;
+      trialFeedback(reveal ? (isCapture ? 'trialShowCapture' : 'trialShowFork')
+        : (isCapture ? 'trialHintCapture' : 'trialHintFork'));
+      trial.hintUsed = true;
+      if (reveal) showHint(grimmTrial.moves[played.length]);
+      else render();
+    } else if (lesson) {
       const code = puzzle()[1];
       showHint({ from: code.slice(0, 2), to: code.slice(2, 4), promotion: code[4] });
     } else {
       clearSelection();
       search(true);
     }
+  }
+
+  function startGrimmTrial() {
+    cancelSearch();
+    $('dialog').close();
+    enterStage();
+    lesson = null;
+    result = null;
+    trial = { hintUsed: false, feedback: null, error: false };
+    clearSelection();
+    game = new Chess(grimmTrial.fen);
+    played = [];
+    $('painting').style.backgroundImage = 'url("assets/' + rivals[0] + '.png")';
+    render();
+    focusBoard();
+  }
+
+  function trialFeedback(key, error = false) {
+    trial.feedback = key;
+    trial.error = error;
+  }
+
+  function playTrial(move) {
+    const expected = grimmTrial.moves[played.length];
+    if (move.from !== expected.from || move.to !== expected.to) {
+      game.undo();
+      trialFeedback(played.length ? 'trialMissCapture' : 'trialMissFork', true);
+      render();
+      return;
+    }
+    played.push(move);
+    trial.hintUsed = false;
+    trialFeedback(null);
+    const solved = trialSolved();
+    if (solved) {
+      state.grimmTrialSeen = true;
+      save();
+    }
+    sound(solved ? 'success' : 'move');
+    render(move);
+    if (solved) $('advance').focus({ preventScroll: true });
+    else startOpponent();
+  }
+
+  async function replyInTrial() {
+    const request = new AbortController();
+    pending = request;
+    await new Promise(resolve => setTimeout(resolve, 570));
+    if (request.signal.aborted) return;
+    pending = null;
+    play(grimmTrial.moves[played.length]);
+  }
+
+  function finishTrial() {
+    state.grimmTrialSeen = true;
+    state.mode = 'tower';
+    state.floor = 0;
+    loadMatch();
+    focusBoard();
+  }
+
+  function returnToMatch() {
+    if (free()) loadMatch();
+    else openFloor(state.floor);
   }
 
   function modal(title, body, kind = '') {
@@ -480,14 +599,13 @@
         : stored.moves.length ? t('resume') : locale.levels[i];
       const button = action('', () => {
         if (locked) return;
-        state.floor = i;
-        state.mode = 'tower';
-        loadMatch();
+        openFloor(i);
       }, 'choice row');
       button.disabled = locked;
       button.innerHTML = '<b>' + roman[i] + '</b><span>' + opponent.name + '<small>' + opponent.hall +
         ' · ' + info + '</small></span>' + icon(locked ? 'lock' : won ? 'done' : 'next');
     });
+    action(t('grimmTrial'), startGrimmTrial, 'link');
     action(t('openLessons'), showLessons, 'link');
   }
 
@@ -533,7 +651,7 @@
         loadMatch();
       }, 'link');
     }
-    if (free()) action(t('returnTower'), () => { state.mode = 'tower'; loadMatch(); }, 'link');
+    if (free()) action(t('returnTower'), () => openFloor(state.floor), 'link');
   }
 
   function showResult() {
@@ -589,7 +707,7 @@
         '</small>' + lessonText(i).title + '</span>' + icon(done ? 'done' : 'next');
       $('curriculum').append(button);
     });
-    if (lesson) action(t('backToMatch'), loadMatch, 'link');
+    if (lesson) action(t('backToMatch'), returnToMatch, 'link');
   }
   function puzzle() { return lessons[lesson.index].puzzles[lesson.step]; }
   function renderFeedback() {
@@ -612,6 +730,7 @@
     const cameFromMenu = enterStage();
     clearSelection();
     lesson = { index, step, solved: false, feedback: null };
+    trial = null;
     result = null;
     played = [];
     game = new Chess(puzzle()[0]);
@@ -620,6 +739,7 @@
   }
 
   $('advance').onclick = () => {
+    if (trialSolved()) return finishTrial();
     if (result) return showResult();
     const { index, step } = lesson;
     if (step + 1 < lessons[index].puzzles.length) return startLesson(index, step + 1);
@@ -628,7 +748,7 @@
     const summary = remaining < 0 ? t('allSolved') : t('lessonsDone', { done: state.completed.length, total: lessons.length });
     modal(t('lessonComplete'), '<p>' + lessonText(index).title + '</p><p>' + summary + '</p>');
     if (next >= 0 && remaining >= 0) action(t('next') + ' · ' + lessonText(next).title, () => startLesson(next, 0));
-    action(t('backToMatch'), loadMatch, remaining < 0 ? 'metal lit' : 'link');
+    action(t('backToMatch'), returnToMatch, remaining < 0 ? 'metal lit' : 'link');
     action(t('allLessons'), showLessons, 'link');
   };
   $('resign').onclick = () => {
@@ -643,9 +763,7 @@
   $('home-button').onclick = showHome;
   $('home-campaign').onclick = () => {
     if (state.wins === rivals.length) return showTower();
-    state.mode = 'tower';
-    state.floor = campaignFloor();
-    loadMatch();
+    openFloor(campaignFloor());
   };
   $('home-lessons').onclick = () => {
     if (!lesson) return showLessons();
@@ -658,7 +776,8 @@
   $('tower').onclick = showTower;
   $('duel').onclick = showDuel;
   $('lessons').onclick = showLessons;
-  $('return').onclick = loadMatch;
+  $('return').onclick = returnToMatch;
+  $('skip-trial').onclick = finishTrial;
   $('log').onclick = history;
   $('hint').onclick = suggest;
   $('undo').onclick = undo;

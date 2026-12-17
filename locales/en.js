@@ -1,7 +1,23 @@
 'use strict';
 
+window.towerLocales = {};
 window.towerLocales.en = {
   "ui": {
+    "grimmTrial": "Grimm’s Trial",
+    "skipTrial": "Skip trial",
+    "playGrimm": "Play Grimm",
+    "trialComplete": "Trial complete",
+    "trialWaiting": "Grimm is replying…",
+    "trialForkLine": "Can you check my king and threaten my rook in one move?",
+    "trialReplyLine": "Check! I’ll move my king.",
+    "trialCaptureLine": "You made me move. Can you finish the fork?",
+    "trialSuccessLine": "A neat fork. You’ve won my rook. Now let’s play a full game.",
+    "trialHintFork": "Chip: Try the knight. Look for an L-shaped move that attacks both pieces.",
+    "trialHintCapture": "Chip: Use the same knight. The rook is still under attack.",
+    "trialShowFork": "Chip: Jump to c7. The knight will attack the king on e8 and the rook on a8.",
+    "trialShowCapture": "Chip: Jump from c7 to a8 to take the rook.",
+    "trialMissFork": "Try again. The same move must give check and attack the rook.",
+    "trialMissCapture": "Grimm had to save his king. Use your knight to take the exposed rook.",
     "homeMenu": "Main menu",
     "homeModes": "Game modes",
     "homeIntro": "Win three games of chess and help Chip reach the crown.",

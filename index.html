@@ -1,19 +1,18 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#100c0c">
-  <title>Башня гамбита — шахматы с Чипом</title>
+  <title>Gambit Tower — Chess with Chip</title>
   <link rel="icon" href="assets/crest.svg" type="image/svg+xml">
   <link rel="preload" href="assets/cover.png" as="image">
   <link rel="preload" href="assets/pieces.png" as="image">
   <link rel="stylesheet" href="style.css">
   <script defer src="vendor/chess.js"></script>
   <script defer src="content.js"></script>
-  <script defer src="locales/ru.js"></script>
-  <script defer src="locales/uk.js"></script>
   <script defer src="locales/en.js"></script>
+  <script defer src="locales/uk.js"></script>
   <script defer src="bot.js"></script>
   <script defer src="board.js"></script>
   <script defer src="game.js"></script>
@@ -43,38 +42,37 @@
     <div id="home-embers" aria-hidden="true"></div>
     <div id="home-settings">
       <div id="preferences">
-        <button id="volume" class="metal square" aria-label="Звук"><svg><use href="#i-sound"/></svg></button>
-        <select id="language" class="metal" aria-label="Язык игры" data-label="language">
-          <option value="ru" lang="ru">Русский</option>
-          <option value="uk" lang="uk">Українська</option>
+        <button id="volume" class="metal square" aria-label="Sound"><svg><use href="#i-sound"/></svg></button>
+        <select id="language" class="metal" aria-label="Game language" data-label="language">
           <option value="en" lang="en">English</option>
+          <option value="uk" lang="uk">Українська</option>
         </select>
       </div>
     </div>
 
     <section class="home-panel">
       <img class="home-crest" src="assets/crest.svg" alt="">
-      <h1 id="home-title" data-text="title">Башня гамбита</h1>
-      <p class="home-intro" data-text="homeIntro">Выиграйте три шахматные партии и помогите Чипу добраться до короны.</p>
-      <div class="home-actions" role="group" aria-label="Режимы игры" data-label="homeModes">
+      <h1 id="home-title" data-text="title">Gambit Tower</h1>
+      <p class="home-intro" data-text="homeIntro">Win three games of chess and help Chip reach the crown.</p>
+      <div class="home-actions" role="group" aria-label="Game modes" data-label="homeModes">
         <button id="home-campaign" class="home-card home-primary">
           <i class="sprite wr" aria-hidden="true"></i>
-          <span><strong id="home-campaign-title">Начать восхождение</strong><small id="home-floor"></small></span>
+          <span><strong id="home-campaign-title">Begin the climb</strong><small id="home-floor"></small></span>
           <svg aria-hidden="true"><use href="#i-next"/></svg>
         </button>
         <button id="home-lessons" class="home-card">
           <svg aria-hidden="true"><use href="#i-book"/></svg>
-          <span><strong id="home-lessons-title">Уроки</strong><small id="home-progress"></small></span>
+          <span><strong id="home-lessons-title">Lessons</strong><small id="home-progress"></small></span>
           <svg aria-hidden="true"><use href="#i-next"/></svg>
         </button>
         <button id="home-duel" class="home-card">
           <svg aria-hidden="true"><use href="#i-duel"/></svg>
-          <span><strong data-text="vsBot">Против бота</strong><small data-text="freeMatch">Свободная партия</small></span>
+          <span><strong data-text="vsBot">Play the bot</strong><small data-text="freeMatch">Free play</small></span>
           <svg aria-hidden="true"><use href="#i-next"/></svg>
         </button>
       </div>
       <button id="home-map" class="home-map">
-        <span data-text="towerMap">Карта башни</span>
+        <span data-text="towerMap">Tower map</span>
         <span id="home-wins"></span>
         <svg aria-hidden="true"><use href="#i-next"/></svg>
       </button>
@@ -86,16 +84,16 @@
     <div class="shadows" aria-hidden="true"></div>
     <div id="dust" aria-hidden="true"></div>
     <header>
-      <button id="tower" title="Открыть башню">
+      <button id="tower" title="Open tower map">
         <img src="assets/crest.svg" alt="">
-        <span><strong data-text="title">Башня гамбита</strong>
+        <span><strong data-text="title">Gambit Tower</strong>
           <span class="floor"><span id="floor"></span><svg><use href="#i-next"/></svg></span>
         </span>
       </button>
-      <nav id="game-nav" aria-label="Режимы игры и настройки" data-label="nav">
-        <button id="lessons" class="metal"><svg><use href="#i-book"/></svg><span data-text="lessons">Уроки</span></button>
-        <button id="duel" class="metal"><svg><use href="#i-duel"/></svg><span data-text="vsBot">Против бота</span></button>
-        <button id="home-button" class="metal square" aria-label="Главное меню" data-label="homeMenu">
+      <nav id="game-nav" aria-label="Game modes and settings" data-label="nav">
+        <button id="lessons" class="metal"><svg><use href="#i-book"/></svg><span data-text="lessons">Lessons</span></button>
+        <button id="duel" class="metal"><svg><use href="#i-duel"/></svg><span data-text="vsBot">Play the bot</span></button>
+        <button id="home-button" class="metal square" aria-label="Main menu" data-label="homeMenu">
           <span class="menu-lines" aria-hidden="true"></span>
         </button>
       </nav>
@@ -105,40 +103,42 @@
       <div class="speaker"><h1 id="rival"></h1><span id="strength"></span></div>
       <p id="quote" aria-live="polite"></p>
       <p id="advice" aria-live="polite" hidden></p>
+      <p id="trial-feedback" aria-live="polite" hidden></p>
     </aside>
-    <section id="exercise" hidden aria-label="Задание" data-label="exercise">
+    <section id="exercise" hidden aria-label="Puzzle" data-label="exercise">
       <div class="eyebrow" id="step"></div>
-      <progress id="mastery" aria-label="Решено задач в уроке" data-label="mastery" value="0" max="2"></progress>
+      <progress id="mastery" aria-label="Puzzles solved in this lesson" data-label="mastery" value="0" max="2"></progress>
       <h2 id="lesson-title"></h2>
       <p id="goal"></p>
       <div id="feedback" aria-live="polite"></div>
     </section>
 
-    <div id="board" aria-label="Шахматная доска, белые снизу" data-label="board" role="group">
+    <div id="board" aria-label="Chessboard, White at the bottom" data-label="board" role="group">
       <div id="surface"><div id="tiles"></div></div>
       <div id="figures" aria-hidden="true"></div>
     </div>
 
     <aside class="player">
-      <div class="portrait"><img id="chip-portrait" alt="Чихуахуа Чип в красном плаще" src="assets/chip.png"></div>
-      <div><strong data-text="chip">Чип</strong><small data-text="youWhite">Вы · Белые</small><div id="captures"></div></div>
+      <div class="portrait"><img id="chip-portrait" alt="Chip the Chihuahua in a red cloak" src="assets/chip.png"></div>
+      <div><strong data-text="chip">Chip</strong><small data-text="youWhite">You · White</small><div id="captures"></div></div>
     </aside>
     <div id="actions">
-      <button class="metal lit" id="hint" title="Подсказка (H)"><svg><use href="#i-hint"/></svg><span data-text="hint">Подсказка</span></button>
+      <button class="metal lit" id="hint" title="Hint (H)"><svg><use href="#i-hint"/></svg><span data-text="hint">Hint</span></button>
       <div id="tools">
-        <button class="metal square" id="undo" data-label="undo" aria-label="Отменить ход" title="Отменить ход (U)"><svg><use href="#i-undo"/></svg></button>
-        <button class="metal square" id="log" data-label="log" aria-label="Запись партии" title="Запись партии"><svg><use href="#i-log"/></svg></button>
-        <button class="metal square" id="resign" data-label="resign" aria-label="Сдаться" title="Сдаться"><svg><use href="#i-flag"/></svg></button>
+        <button class="metal square" id="undo" data-label="undo" aria-label="Undo move" title="Undo move (U)"><svg><use href="#i-undo"/></svg></button>
+        <button class="metal square" id="log" data-label="log" aria-label="Move history" title="Move history"><svg><use href="#i-log"/></svg></button>
+        <button class="metal square" id="resign" data-label="resign" aria-label="Resign" title="Resign"><svg><use href="#i-flag"/></svg></button>
       </div>
-      <button class="metal" id="return" data-text="backToMatch" hidden>К партии</button>
-      <button class="metal lit" id="advance" hidden>Дальше<svg><use href="#i-next"/></svg></button>
+      <button class="metal" id="return" data-text="backToMatch" hidden>Back to game</button>
+      <button class="metal" id="skip-trial" data-text="skipTrial" hidden>Skip trial</button>
+      <button class="metal lit" id="advance" hidden>Next<svg><use href="#i-next"/></svg></button>
     </div>
     <div class="turn"><span class="rule"></span><span id="status" role="status"></span><span class="rule"></span></div>
   </main>
   <div id="notice" role="status" hidden></div>
-  <noscript>Для игры включите JavaScript в браузере.<br><span lang="uk">Щоб грати, увімкніть JavaScript у браузері.</span><br><span lang="en">Enable JavaScript in your browser to play.</span></noscript>
+  <noscript>Enable JavaScript in your browser to play.<br><span lang="uk">Щоб грати, увімкніть JavaScript у браузері.</span></noscript>
   <dialog id="dialog" aria-labelledby="modal-heading">
-    <button id="close" class="close" data-label="close" title="Закрыть" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+    <button id="close" class="close" data-label="close" title="Close" aria-label="Close"><svg><use href="#i-close"/></svg></button>
     <div id="modal"></div>
   </dialog>
 </body>

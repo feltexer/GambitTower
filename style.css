@@ -216,6 +216,13 @@ nav { margin-top: clamp(15px, 3.65vh, 58px) }
 #strength { color: #c9ab7f; font-size: .79em }
 #strength::before { content: "◆"; padding-right: .64em; font-size: .7em; color: #bb7846 }
 #advice { margin-top: .38em; line-height: 1.22; color: #f2e5cf }
+#trial-feedback {
+  margin-top: .5em;
+  color: #efcb90;
+  font-size: .92em;
+  line-height: 1.18;
+}
+#trial-feedback.error { color: #ff977e }
 #quote { margin-top: .38em; line-height: 1.23; color: #f2e5cf; font-size: 1.1em }
 .player, #actions {
   position: absolute;

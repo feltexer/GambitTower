@@ -4,6 +4,14 @@
 // The solution supplies the hint. Mate puzzles accept any mate.
 window.towerContent = {
   rivals: ["raven", "wolf", "stag"],
+  grimmTrial: {
+    fen: 'r3k3/5ppp/8/1N6/8/8/5PPP/6K1 w - - 0 1',
+    moves: [
+      { from: 'b5', to: 'c7' },
+      { from: 'e8', to: 'd7' },
+      { from: 'c7', to: 'a8' }
+    ]
+  },
   lessons: [
     {
       icon: 'p',

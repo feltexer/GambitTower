@@ -1,46 +1,45 @@
-# Башня гамбита
+# Gambit Tower
 
-Чип — чихуахуа в красном плаще. Чтобы добраться до короны, ему нужно обыграть в шахматы трёх стражей. Сначала его встречает Ворон Гримм, затем Оборотень Рагнар и, наконец, Костяной король.
+Chip is a Chihuahua in a red cloak. Beat Grimm the Raven, Ragnar the Werewolf, and the Bone King at chess to reach the crown.
 
-## Запуск
+## Run locally
 
-Если игра пришла в ZIP, распакуйте архив целиком. Откройте `index.html` в современном браузере. Сервер, установка пакетов и подключение к интернету не нужны. Сохраните рядом с HTML все файлы и папки проекта.
+If you received a ZIP, extract the whole archive. Open `index.html` in a modern browser. Keep the rest of the files beside it. The game runs offline without a server or installation.
 
-Язык игры меняется в меню в правом верхнем углу. Доступны русский, украинский и английский. Выбор сохраняется в браузере.
+The language menu in the upper right offers English and Ukrainian. English is the default. Your choice is saved in the browser.
 
-С главного экрана можно начать или продолжить восхождение, открыть карту башни, выбрать урок или сразиться с ботом. Кнопка меню рядом с настройками возвращает на главный экран. Ходы в партии и пройденные уроки сохраняются. Открытый урок можно продолжить из меню до закрытия страницы.
+## Play
 
-## Как играть
+- **Tower.** Chip plays White. Win a full game to unlock the next floor. The crest opens the tower map. Returning to the main menu saves your game.
+- **Grimm’s Trial.** This optional warm-up appears before the first tower game. Give check and attack the rook with one knight move. After Grimm responds, take his rook. Ask for a hint twice to reveal the move. You can skip the trial or replay it from the tower map.
+- **Lessons.** Start with First steps if you are new to chess. Each of the 11 lessons has two puzzles and allows retries. You can resume an open lesson from the main menu until you close the page.
+- **Play the bot.** Choose any guardian and difficulty. Free play keeps its own game. Wins in this mode leave your tower progress as it is.
 
-- **Башня**. Чип играет белыми. Выиграйте партию, чтобы открыть следующий этаж. Нажмите на герб слева вверху, чтобы увидеть карту. Ничья и поражение оставляют Чипа на текущем этаже.
-- **Уроки**. Если вы впервые за доской, начните с «Первых шагов». В 11 уроках по две короткие задачи. Можно пробовать сколько угодно раз. Кнопка «К партии» вернёт на прежнюю позицию.
-- **Против бота**. Соперник и сложность выбираются независимо. В свободной партии доступны все стражи. Победы в этом режиме не открывают этажи.
+Select a piece and its destination or drag the piece. Dots mark open destinations and rings mark captures. To castle, move the king two squares. When a pawn promotes, choose the new piece.
 
-Нажмите на фигуру и на клетку назначения или перетащите фигуру. Точки показывают свободные поля, кольца — взятия. Для рокировки ходите королём на две клетки. При превращении пешки выберите новую фигуру.
-
-| Управление | Действие |
+| Control | Action |
 | --- | --- |
-| Фонарь или H | Показать возможный ход и пояснение |
-| Стрелка назад или U | Отменить свой последний ход вместе с ответом бота |
-| Свиток | Открыть журнал партии с расшифровкой обозначений |
-| Флаг | Предложить сдачу партии с подтверждением |
-| Tab, стрелки и Enter или пробел | Перейти на доску, перемещаться по клеткам и выбирать их |
-| Esc | Снять выделение или закрыть окно |
+| Lantern or H | Ask for a hint |
+| Back arrow or U | Undo your last move and the bot’s reply |
+| Scroll | Open the game history and notation legend |
+| Flag | Open the resignation confirmation |
+| Tab, arrow keys, Enter or Space | Focus the board, navigate and select squares |
+| Esc | Clear the selection or close a dialog |
 
-Прогресс, звук и позиции каждого этажа и свободной партии записываются в хранилище браузера под ключом `gambit-tower-v1`. При запрете локального хранения прогресс остаётся только до закрытия страницы. Другой браузер или путь к файлу может использовать отдельное хранилище.
+Game moves, completed lessons, trial completion or skip, language, and sound use the browser’s local storage under `gambit-tower-v1`. Existing saves with a retired language setting open in English. If storage is blocked, progress lasts until the page closes. Opening a copy from a different path may use a different save.
 
-## Как устроен проект
+## Project files
 
-- `index.html` и `style.css` задают сцену и меню.
-- `board.js` проецирует плоскость доски и размещает вертикальные фигуры над клетками.
-- `content.js` хранит позиции FEN и решения задач. В задачах на мат засчитывается любой мат за один ход.
-- В `locales/` лежат тексты интерфейса, реплики соперников, условия и пояснения задач на трёх языках.
-- `game.js` управляет партиями, обучением, звуком, сохранениями и окнами.
-- `bot.js` выбирает ходы локально. На лёгком уровне бот иногда ходит случайно, на среднем ищет до двух полуходов, на сложном — до четырёх с ограничением времени. Сила игры не откалибрована по рейтингу. Подсказки используют тот же ограниченный поиск.
-- В [ART.md](ART.md) перечислены иллюстрации и запросы для встроенного генератора изображений.
+- `index.html` and `style.css` lay out the scenes and menus.
+- `board.js` projects the board and positions the pieces.
+- `content.js` holds positions and solutions for the lessons and Grimm’s Trial. Mate puzzles accept any mate.
+- `locales/` holds English and Ukrainian text for the interface, dialogue and exercises.
+- `game.js` manages scenes, games, audio, saves and dialogs.
+- `bot.js` runs offline. Easy sometimes picks a random legal move. Medium searches up to two plies. Hard searches up to four within its time budget. These levels have no measured ratings.
+- [ART.md](ART.md) lists the artwork and image generation prompts.
 
-## Зависимости и лицензии
+## Dependencies and licenses
 
-Правила реализованы [chess.js 1.4.0](https://www.npmjs.com/package/chess.js/v/1.4.0) под лицензией [BSD-2-Clause](vendor/chess.LICENSE). Сборка CommonJS обёрнута в функцию, которая возвращает `window.ChessLib`. Для поиска на отдельной копии позиции бот использует внутренние методы этой версии. При обновлении библиотеки следует пересмотреть их совместимость.
+[chess.js 1.4.0](https://www.npmjs.com/package/chess.js/v/1.4.0) implements the chess rules under the [BSD-2-Clause license](vendor/chess.LICENSE). Its bundled CommonJS build exposes `window.ChessLib`. The bot uses internal methods on a copy of the position, so check their compatibility when upgrading the library.
 
-Локальные шрифты [Alegreya](vendor/alegreya.LICENSE) и [Vollkorn SC](vendor/vollkorn-sc.LICENSE) распространяются по SIL Open Font License 1.1.
+[Alegreya](vendor/alegreya.LICENSE) and [Vollkorn SC](vendor/vollkorn-sc.LICENSE) use the SIL Open Font License 1.1.
