@@ -208,8 +208,8 @@
 /* The tavern painting, its hit areas and the effects share one panorama. */
 #tavern-scene { position: absolute; inset: 0; pointer-events: none }
 #stage.friend-match {
-  --room-width: min(100vw, 152dvh);
-  --painting-height: calc(var(--room-width) / 2);
+  --room-width: 100%;
+  --painting-height: min(50vw, 90dvh);
   --hall-panorama-top: max(-1.6dvh, calc(max(172px, 29dvh) - var(--painting-height) * .39));
   display: grid;
   grid-template: auto auto 1fr / minmax(0, 1fr);
@@ -241,12 +241,7 @@
   --table-fade: 42%;
   background-image: url(assets/tavern.png);
 }
-.friend-match .room::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, #0e0907, transparent 6%, transparent 94%, #0e0907);
-}
+.friend-match .room::after { content: none }
 .friend-match #dust { display: none }
 .friend-match #surface::after {
   content: "";
@@ -342,9 +337,16 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
   .friend-intro #modal p { text-align: left }
   .tavern-preview { width: 100%; margin: 0 }
 }
+@media (aspect-ratio > 7/5) and (width > 720px) {
+  .friend-match #board {
+    --table-edge: calc(var(--hall-panorama-top) + var(--painting-height) * .548);
+    max-height: calc(90.4% - var(--table-edge) - 6px);
+  }
+}
 @media (max-aspect-ratio: 7/5), (max-width: 720px) {
   #stage.friend-match {
-    --room-width: max(106vw, 410px);
+    --room-width: 106vw;
+    --painting-height: calc(var(--room-width) / 2);
     --hall-panorama-top: 0px;
     --tavern-board-width: min(90vw, max(45dvh, 244px), 580px);
     height: auto;
