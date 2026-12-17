@@ -14,7 +14,7 @@ The language menu in the upper right offers English and Ukrainian. English is th
 - **Grimm’s Trial.** This optional warm-up appears before the first tower game. Give check and attack the rook with one knight move. After Grimm responds, take his rook. Ask for a hint twice to reveal the move. You can skip the trial or replay it from the tower map.
 - **Lessons.** Start with First steps if you are new to chess. Each of the 11 lessons has two puzzles and allows retries. You can resume an open lesson from the main menu until you close the page.
 - **Play the bot.** Choose any guardian and difficulty. Free play keeps its own game. Wins in this mode leave your tower progress as it is.
-- **Explore the Moonlit Hall.** Choose Ragnar the Werewolf in free play or reach Floor II. The candles, ledger, and skull respond to clicks. On narrow screens their controls sit together near the upper left. They work with Tab and Enter, too.
+- **Explore the Moonlit Hall.** Choose Ragnar the Werewolf in free play or reach Floor II. Click the props in the illustration to discover their reactions. They also work with Tab and Enter.
 
 Select a piece and its destination or drag the piece. Dots mark open destinations and rings mark captures. To castle, move the king two squares. When a pawn promotes, choose the new piece.
 

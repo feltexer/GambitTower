@@ -14,7 +14,7 @@
 }
 .hall-effects, .hall-props {
   position: absolute;
-  top: 0;
+  top: var(--hall-panorama-top, 0px);
   left: 50%;
   width: var(--room-width);
   height: var(--painting-height);
@@ -30,79 +30,17 @@
   width: var(--prop-width);
   height: var(--prop-height);
   transform: translate(-50%, -50%);
-  display: grid;
-  place-content: end center;
+  cursor: default;
   pointer-events: auto;
-  border-radius: 30%;
+  border-radius: 25%;
 }
 #hall-candles { --prop-x: 11.4%; --prop-y: 26.5%; --prop-width: 13%; --prop-height: 34% }
 #hall-book { --prop-x: 7%; --prop-y: 52.6%; --prop-width: 12%; --prop-height: 16% }
 #hall-skull { --prop-x: 92.4%; --prop-y: 49%; --prop-width: 12.5%; --prop-height: 20% }
 
-.prop-medallion {
-  display: grid;
-  place-items: center;
-  position: relative;
-  width: clamp(32px, 2.45vw, 45px);
-  height: clamp(32px, 2.45vw, 45px);
-  margin: 0 auto;
-  border-radius: 50%;
-  border: 1px solid #af9367;
-  background: radial-gradient(at 25% 15%, #3b2d26ed, #140e0eeb 73%);
-  box-shadow: inset 0 0 0 2px #140d09, inset 0 0 0 3px #bb925058, 0 2px 6px #000b;
-  color: #ebcb9b;
-  opacity: .76;
-  transition: opacity .16s, color .16s, transform .16s;
-}
-.prop-medallion svg { width: .87em; height: .87em; color: currentColor }
-.hall-prop:focus-visible { outline: none }
-.hall-prop:hover .prop-medallion,
-.hall-prop:focus-visible .prop-medallion { opacity: 1; color: #ffe9bb; transform: translateY(-2px) }
-.hall-prop:focus-visible .prop-medallion { outline: 2px solid #ffe6a1; outline-offset: 3px }
-.hall-prop:active .prop-medallion { transform: translateY(1px) }
-.hall-prop[aria-pressed=true] .prop-medallion,
-.hall-prop[aria-expanded=true] .prop-medallion {
-  opacity: 1;
-  background: radial-gradient(at 25% 15%, #4b5364, #1d232b 71%);
-}
-[data-echo] #hall-skull .prop-medallion { color: #ffce82; opacity: 1 }
-[data-echo=moon] #hall-skull .prop-medallion { color: #d3ecff }
-.prop-label {
-  position: absolute;
-  left: 50%;
-  bottom: -1.6em;
-  transform: translateX(-50%);
-  opacity: 0;
-  padding: .08em .55em;
-  border: 1px solid #806745;
-  background: #100e0ded;
-  color: #f1d8ae;
-  text-shadow: 0 1px 3px #050403;
-  font-size: .79rem;
-  white-space: nowrap;
-  transition: opacity .16s;
-}
-.hall-prop:hover .prop-label, .hall-prop:focus-visible .prop-label { opacity: 1 }
-.skull-mark {
-  display: block;
-  width: .78em;
-  height: .69em;
-  position: relative;
-  border: 1px solid currentColor;
-  border-radius: 47% 47% 34% 34%;
-  background: radial-gradient(circle at 30% 54%, currentColor 13%, transparent 15%),
-    radial-gradient(circle at 70% 54%, currentColor 13%, transparent 15%);
-}
-.skull-mark::after {
-  content: "";
-  position: absolute;
-  bottom: -.19em;
-  left: 20%;
-  width: 60%;
-  height: .19em;
-  border: 1px solid currentColor;
-  border-top: 0;
-  border-radius: 0 0 2px 2px;
+.hall-prop:focus-visible {
+  outline: 2px solid #ffe6a1;
+  outline-offset: -2px;
 }
 
 .candle-light {
@@ -201,27 +139,24 @@
 #hall-note-close svg { color: #51341e; width: .85rem }
 #hall-note-close:focus-visible { outline-color: #573018; outline-offset: -2px }
 
+/* Fit the illustrated props on narrow screens so their hit areas stay on the props. */
+@media (max-aspect-ratio: 7/5), (max-width: 640px) {
+  #stage:has(#moonlit-hall:not([hidden])) {
+    --room-width: 104%;
+    --painting-height: clamp(32%, 64vw, 64%);
+    --hall-panorama-top: clamp(43px, 8vh, 85px);
+  }
+  #stage:has(#moonlit-hall:not([hidden])) #painting {
+    background-position: center var(--hall-panorama-top);
+  }
+  #stage:has(#moonlit-hall:not([hidden])) #painting::after {
+    top: calc(var(--hall-panorama-top) + var(--painting-height) * .54);
+    background-size: 100% 216%;
+    background-position: center bottom;
+    mask-image: linear-gradient(transparent, black 44%);
+  }
+}
 @media (max-aspect-ratio: 7/5), (max-width: 760px) {
-  .hall-props {
-    top: clamp(103px, 16%, 158px);
-    left: var(--side);
-    transform: none;
-    width: auto;
-    height: auto;
-    display: flex;
-    gap: .26rem;
-  }
-  .hall-prop {
-    position: relative;
-    top: auto;
-    left: auto;
-    transform: none;
-    width: 44px;
-    height: 44px;
-    place-content: center;
-  }
-  .prop-medallion { width: 36px; height: 36px }
-  .prop-label { bottom: -1.1em }
   #hall-note {
     top: clamp(156px, 24%, 224px);
     left: var(--side);
