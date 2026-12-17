@@ -6,34 +6,39 @@ Chip is a Chihuahua in a red cloak. Beat Grimm the Raven, Ragnar the Werewolf, a
 
 If you received a ZIP, extract the whole archive. Open `index.html` in a modern browser. Keep the rest of the files beside it. The game runs offline without a server or installation.
 
-Open **Settings** with the gear in the main menu or at the board to choose English or Ukrainian, mute sound, or adjust the overall volume. The browser remembers your preferences. English is the default.
+Open **Settings** with the gear in the main menu or at the board to choose a language, a board view, whether to display coordinates, and the sound level. The browser remembers your preferences. English, perspective and visible coordinates are the defaults.
 
 ## Play
 
-- **Tower.** Chip plays White. Win a full game to unlock the next floor. The crest opens the tower map. Returning to the main menu saves your game.
+- **Tower.** Chip plays White. Win a full game to unlock the next floor. The crest opens the tower map. The main menu shows the next floor or the status of your saved game. A tower victory adds an embroidered emblem to Chip’s cloak and lights the way up.
 - **Grimm’s Trial.** This optional warm-up appears before the first tower game. Give check and attack the rook with one knight move. After Grimm responds, take his rook. Ask for a hint twice to reveal the move. You can skip the trial or replay it from the tower map.
 - **Lessons.** Start with First steps if you are new to chess. Each of the 11 lessons has two puzzles and allows retries. You can resume an open lesson from the main menu until you close the page.
 - **Play the bot.** Choose any guardian and difficulty. Free play keeps its own game. Wins in this mode leave your tower progress as it is.
-- **Explore the Moonlit Hall.** Choose Ragnar the Werewolf in free play or reach Floor II. Click the props in the illustration to discover their reactions. They also work with Tab and Enter. The scene uses the original painting as the source for moving parts.
+- **Explore the halls.** Click the candles, books or skull in any guardian's hall to discover their reactions. They also work with Tab and Enter. Each hall uses its own painting for the moving parts.
 
 Select a piece and its destination or drag the piece. Dots mark open destinations and rings mark captures. To castle, move the king two squares. When a pawn promotes, choose the new piece.
 
 | Control | Action |
 | --- | --- |
-| Lantern or H | Ask for a hint |
+| Lantern or H | Ask for advice, then press again to show the move in a match or Grimm’s Trial. In a lesson, reveal the move immediately. |
 | Back arrow or U | Undo your last move and the bot’s reply |
-| Scroll | Open the game history and notation legend |
-| Flag | Open the resignation confirmation |
+| Scroll icon or L | Open the live move history, captured pieces and notation guide |
+| Match | Open the match menu and the resignation confirmation |
 | Tab, arrow keys, Enter or Space | Focus the board, navigate and select squares |
-| Esc | Clear the selection or close a dialog |
+| Esc | Close a dialog or move history, or clear the board selection |
+
+Use **Tower map** above the board to see your tower progress. Close a Ragnar remark with its × button. His next remark and hints appear when available.
+
+The move history opens beside the board on wide screens and below it on smaller screens. Captures are grouped by piece for each side. The material lead is calculated from the pieces on the board, including promoted pieces.
 
 Game moves, completed lessons, trial completion or skip, language, and sound use the browser’s local storage under `gambit-tower-v1`. Existing saves with a retired language setting open in English. If storage is blocked, progress lasts until the page closes. Opening a copy from a different path may use a different save.
 
 ## Project files
 
 - `index.html` and `style.css` lay out the scenes and menus.
-- `board.js` projects the board, draws its grain, and animates the pieces.
-- `arena.js` and `arena.css` connect the Moonlit Hall’s props to input and sound. `prop-motion.js` draws the flickering flame, cover and jaw over the original painting.
+- `board.js` projects the board, draws the hint arrow and grain, and animates the pieces.
+- `arena.js` and `arena.css` connect the halls’ props to input and sound. `prop-motion.js` animates the candle flames, upper book and skull jaw using the original painting.
+- `scene-motion.js` animates the cover and guardian portraits from the original paintings. Grimm reacts to his first check, Ragnar leans toward the board while he thinks and reacts when you capture his queen, and the Bone King’s eyes fade when you checkmate him. The browser’s reduced-motion preference uses still poses.
 - `content.js` holds positions and solutions for the lessons and Grimm’s Trial. Mate puzzles accept any mate.
 - `locales/` holds English and Ukrainian text for the interface, dialogue and exercises.
 - `audio.js` plays the original Tower Vigil theme at the board and mixes the effects and room ambience. The sound controls in Settings apply to all three. Rerender the theme with `python tools/render_score.py assets/tower-vigil.wav`.

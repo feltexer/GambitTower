@@ -13,11 +13,13 @@
   const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
   const roman = ['I', 'II', 'III'];
   const storageKey = 'gambit-tower-v1';
+  const pieceValues = { q: 9, r: 5, b: 3, n: 3, p: 1, k: 0 };
   const emptyMatch = () => ({ moves: [], resigned: false });
   const cleanStart = () => ({
     mode: 'tower', floor: 0, wins: 0, floors: rivals.map(emptyMatch),
     free: { ...emptyMatch(), enemy: 0, level: 0 }, completed: [],
-    sound: true, volume: 100, language: defaultLanguage, grimmTrialSeen: false
+    sound: true, volume: 100, language: defaultLanguage, boardView: 'perspective', coordinates: true,
+    grimmTrialSeen: false
   });
 
   function restore() {
@@ -31,6 +33,8 @@
           && data.floors.length === rivals.length && [...data.floors, data.free].every(m => Array.isArray(m.moves))) {
         data.completed = lessons.map((_, i) => i).filter(i => data.completed.includes(i));
         data.language = supports(data.language) ? data.language : defaultLanguage;
+        data.boardView = data.boardView === 'flat' ? 'flat' : 'perspective';
+        data.coordinates = data.coordinates !== false;
         data.sound = data.sound !== false;
         data.volume = Number.isInteger(data.volume) ? Math.min(100, Math.max(0, data.volume)) : 100;
         data.grimmTrialSeen = data.grimmTrialSeen === true;
@@ -66,12 +70,20 @@
   const floorName = index => t('floor', { floor: roman[index] });
   const level = () => free() ? state.free.level : state.floor;
   const board = window.createBoard(select);
+  board.setView(state.boardView);
+  board.setCoordinates(state.coordinates);
   let game, played, selected, options, hint, result, lesson, trial, pending;
   let thinkingHint = false;
   let lastReply = 0;
+  let dismissedRagnarReply = null;
   const volumeLevel = () => state.sound ? state.volume / 100 : 0;
   const audio = window.createTowerAudio(volumeLevel());
-  const hall = window.createMoonlitHall({ audio, translate: t });
+  const hall = window.createHall({ audio, translate: t });
+  const cover = window.createCoverMotion($('cover-motion'), document.querySelector('.home-art'));
+  const guardian = window.createGuardianMotion($('guardian-motion'));
+  let towerLightPending = false;
+  let resultTimer;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   function applyLanguage(code) {
     state.language = code;
@@ -92,8 +104,9 @@
     $('chip-portrait').alt = t('chipPortrait');
     $('hint').title = t('hint') + ' (H)';
     $('undo').title = t('undo') + ' (U)';
-    $('log').title = t('log');
-    $('resign').title = t('resign');
+    $('log').title = t('log') + ' (L)';
+    $('history-close').title = t('close');
+    $('speech-close').title = t('dismissQuote');
     $('close').title = t('close');
     $('hall-note-close').title = t('close');
     hall.updateLanguage();
@@ -125,22 +138,64 @@
     loadMatch();
   }
 
+  function towerMatchSummary(index) {
+    const stored = state.floors[index];
+    if (stored.resigned) return { ended: 'resigned' };
+    if (stored.moves.length) {
+      try {
+        const { position } = replayMatch(stored);
+        return { turn: position.turn(), ended: outcome(position, stored)?.title };
+      } catch {
+        // Opening the floor will recover the save and show the existing notice.
+      }
+    }
+    return {};
+  }
+
+  function campaignButton() {
+    if (state.wins === rivals.length) return [t('returnTower'), t('summit')];
+    const index = campaignFloor();
+    const floor = floorName(index);
+    if (offerGrimmTrial()) {
+      return [t(trial ? 'resume' : 'startClimb'), floor + ' · ' + t('grimmTrial')];
+    }
+
+    const hall = floor + ' · ' + locale.rivals[index].hall;
+    const { turn, ended } = towerMatchSummary(index);
+    if (ended) return [t('viewResult'), hall + ' · ' + t(ended)];
+    if (turn) return [t('resumeGame'), hall + ' · ' + t(turn === 'w' ? 'yourTurn' : 'homeOpponentTurn')];
+    return state.wins > 0 ? [t('openFloor', { floor: roman[index] }), locale.rivals[index].hall]
+      : [t('startClimb'), hall];
+  }
+
   function renderHome() {
-    const floor = campaignFloor();
-    const started = state.wins > 0 || state.floors.some(entry => entry.moves.length || entry.resigned);
-    $('home-campaign-title').textContent = state.wins === rivals.length ? t('returnTower')
-      : t(started ? 'continueClimb' : 'startClimb');
-    $('home-floor').textContent = state.wins === rivals.length ? t('summit')
-      : floorName(floor) + ' · ' + (offerGrimmTrial() ? t('grimmTrial') : locale.rivals[floor].hall);
+    const [title, subtitle] = campaignButton();
+    $('home-campaign-title').textContent = title;
+    $('home-floor').textContent = subtitle;
+
+    const done = state.completed.length;
+    const total = lessons.length;
+    const progress = t('homeLessonsDone', { done, total });
+    $('home-lessons').style.setProperty('--lesson-progress', done / total);
     $('home-lessons-title').textContent = t(lesson ? 'resumeLesson' : 'lessons');
-    $('home-progress').textContent = lesson ? lessonText(lesson.index).title
-      : t('lessonsDone', { done: state.completed.length, total: lessons.length });
-    $('home-wins').textContent = state.wins + ' / ' + rivals.length;
-    $('home-wins').setAttribute('aria-label', t('towerWins', { wins: state.wins, total: rivals.length }));
+    $('home-progress').textContent = lesson ? lessonText(lesson.index).title : progress;
+    $('home-lessons-summary').textContent = progress;
+    $('home-lessons-summary').hidden = !lesson;
+
+    const floors = [...$('home-floors').children];
+    const description = floors.map((marker, index) => {
+      const status = index < state.wins ? 'cleared' : index === state.wins ? 'currentFloor' : 'locked';
+      marker.dataset.status = status;
+      return floorName(index) + ' · ' + t(status);
+    });
+    $('home-floor-summary').textContent = description.join(', ');
+    cover.setWins(state.wins, towerLightPending);
+    towerLightPending = false;
   }
 
   function enterStage() {
     if (!$('stage').hidden) return false;
+    cover.setVisible(false);
     $('home').hidden = true;
     $('stage').hidden = false;
     audio.setOnBoard(true);
@@ -153,22 +208,26 @@
   }
 
   function showHome() {
+    setHistoryOpen(false);
+    clearTimeout(resultTimer);
     cancelSearch();
     audio.stopCues();
     audio.setOnBoard(false);
-    hall.setVisible(false);
+    hall.show(null);
+    guardian.show(null);
     $('notice').hidden = true;
     renderHome();
     $('stage').hidden = true;
     $('home').hidden = false;
+    cover.setVisible(true);
     window.scrollTo(0, 0);
     $('home-campaign').focus({ preventScroll: true });
   }
 
-  function clearSelection() {
+  function clearSelection({ keepHint = false } = {}) {
     selected = null;
     options = [];
-    hint = null;
+    if (!keepHint) hint = null;
   }
 
   function cancelSearch() {
@@ -177,20 +236,28 @@
     thinkingHint = false;
   }
 
+  function replayMatch(stored) {
+    const position = new Chess();
+    const moves = [];
+    for (const move of stored.moves) {
+      if (!move || typeof move !== 'object' || position.isGameOver()) throw Error('Invalid save');
+      moves.push(position.move(move));
+    }
+    return { position, moves };
+  }
+
   function loadMatch() {
+    setHistoryOpen(false);
+    clearTimeout(resultTimer);
     cancelSearch();
     $('dialog').close();
     const cameFromMenu = enterStage();
+    guardian.show(null);
     lesson = null;
     trial = null;
     clearSelection();
-    game = new Chess();
-    played = [];
     try {
-      for (const move of match().moves) {
-        if (!move || typeof move !== 'object' || game.isGameOver()) throw Error('Invalid save');
-        played.push(game.move(move));
-      }
+      ({ position: game, moves: played } = replayMatch(match()));
     } catch {
       Object.assign(match(), emptyMatch());
       game = new Chess();
@@ -199,32 +266,39 @@
     }
     $('painting').style.backgroundImage = 'url("assets/' + rivals[enemy()] + '.png")';
     lastReply = 0;
+    dismissedRagnarReply = null;
     afterMove();
     if (cameFromMenu) focusBoard();
   }
 
-  function outcome() {
-    if (match().resigned) return { win: false, title: 'resigned', cause: 'botWin' };
-    if (game.isCheckmate()) {
-      const win = game.turn() === 'b';
+  function outcome(position, stored) {
+    if (stored.resigned) return { win: false, title: 'resigned', cause: 'botWin' };
+    if (position.isCheckmate()) {
+      const win = position.turn() === 'b';
       return { win, title: win ? 'victory' : 'defeat', cause: win ? 'rivalDefeat' : 'botWin' };
     }
     let cause;
-    if (game.isStalemate()) cause = 'stalemate';
-    else if (game.isThreefoldRepetition()) cause = 'repetition';
-    else if (game.isDrawByFiftyMoves()) cause = 'fiftyMoves';
-    else if (game.isInsufficientMaterial()) cause = 'insufficientMaterial';
+    if (position.isStalemate()) cause = 'stalemate';
+    else if (position.isThreefoldRepetition()) cause = 'repetition';
+    else if (position.isDrawByFiftyMoves()) cause = 'fiftyMoves';
+    else if (position.isInsufficientMaterial()) cause = 'insufficientMaterial';
     return cause ? { win: false, title: 'draw', cause } : null;
   }
 
   function afterMove(animate) {
-    result = outcome();
-    if (result?.win && !free()) state.wins = Math.max(state.wins, state.floor + 1);
+    result = outcome(game, match());
+    if (result?.win && !free() && state.wins <= state.floor) {
+      state.wins = state.floor + 1;
+      towerLightPending = true;
+    }
     save();
     if (!result && game.turn() === 'w') lastReply = played.length;
-    render(animate);
-    if (result) showResult();
-    else startOpponent();
+    const contact = render(animate);
+    if (!result) startOpponent();
+    else if (animate && result.win && rivals[enemy()] === 'stag' && !reducedMotion.matches) {
+      // Let the final portrait settle before the result covers it.
+      resultTimer = setTimeout(showResult, (contact + .7) * 1000);
+    } else showResult();
   }
 
   function resultMessage() {
@@ -253,20 +327,24 @@
     return t(played.length ? 'trialCaptureLine' : 'trialForkLine');
   }
 
-  function status() {
+  function status(ragnarThinking) {
     if (trialSolved()) return t('trialComplete');
     if (lesson) return t(lesson.solved ? 'correct' : 'yourTurn');
     if (result) return t(result.title);
+    if (ragnarThinking) return t(game.isCheck() ? 'ragnarInCheck' : 'ragnarThinking');
     if (game.turn() === 'b') return t(trial ? 'trialWaiting' : game.isCheck() ? 'theirCheck' : 'theirTurn');
     if (thinkingHint) return t('searching');
-    if (hint) return locale.names[hint.piece] + '  ' + hint.from + ' → ' + hint.to;
+    if (hint?.revealed) {
+      const { from, to, piece, promotion } = hint.move;
+      return locale.names[piece] + '  ' + from + ' → ' + to + (promotion ? ' · ' + locale.names[promotion] : '');
+    }
     return t(game.isCheck() ? 'yourCheck' : 'yourTurn');
   }
 
   function explainHint(move) {
     if (move.san.endsWith('#')) return t('hintMate');
     if (move.promotion) return t('hintPromotion', { piece: locale.names[move.promotion] });
-    if (move.isCastle()) return t('hintCastle');
+    if (move.isKingsideCastle() || move.isQueensideCastle()) return t('hintCastle');
     if (game.isCheck()) return t(move.captured ? 'hintAnswerCapture' : 'hintEscape');
     if (move.san.endsWith('+')) return t('hintCheck');
     if (move.captured) return t('hintCapture', { piece: locale.names[move.captured] });
@@ -275,13 +353,34 @@
     return t('hintGeneral');
   }
 
+  function reactToMove(move, contact, guardianKey) {
+    if (move.color !== 'w') return;
+    if (guardianKey === 'raven' && game.isCheck()
+        && !played.slice(0, -1).some(previous => previous.color === 'w' && /[+#]$/.test(previous.san))) {
+      guardian.react(contact);
+    }
+    if (guardianKey === 'wolf' && move.captured === 'q') {
+      guardian.react(contact, () => {
+        hall.gust(0);
+        audio.play('ragnarGrowl');
+      });
+    }
+  }
+
   function render(animate) {
     const learning = !!lesson;
     const trialActive = !!trial;
     const practicing = learning || trialActive;
-    hall.setVisible(!practicing && rivals[enemy()] === 'wolf');
+    const guardianKey = learning ? null : trialActive ? rivals[0] : rivals[enemy()];
     const solved = lesson?.solved || trialSolved();
-    $('stage').classList.toggle('learning', learning);
+    const ragnarThinking = guardianKey === 'wolf' && !result && game.turn() === 'b' && Boolean(pending);
+    hall.show(guardianKey);
+    guardian.show(guardianKey);
+    guardian.setThinking(ragnarThinking);
+    const stage = $('stage');
+    stage.classList.toggle('learning', learning);
+    stage.classList.toggle('your-turn', !result && !solved && game.turn() === 'w');
+    stage.classList.toggle('ragnar-thinking', ragnarThinking);
     $('exercise').hidden = !learning;
     if (learning) {
       const taskCount = lessons[lesson.index].puzzles.length;
@@ -297,43 +396,53 @@
     const tip = !practicing && !!hint;
     $('floor').textContent = trialActive ? t('grimmTrial') : free() ? t('freeMatch')
       : t('floorOf', { floor: roman[state.floor], total: roman.at(-1) });
-    $('rival').textContent = trialActive ? locale.rivals[0].name : tip ? t('hint') : rival().name;
+    $('rival').textContent = trialActive ? locale.rivals[0].name : rival().name;
     $('strength').textContent = locale.levels[level()];
     const quote = learning ? '' : trialActive ? trialLine() : opponentLine();
-    if ($('quote').textContent !== quote) $('quote').textContent = quote;
+    const dismissible = guardianKey === 'wolf' && !result && Boolean(quote);
+    const showQuote = !tip && Boolean(quote) && (!dismissible || dismissedRagnarReply !== lastReply);
+    const quoteNode = $('quote');
+    quoteNode.hidden = !showQuote;
+    if (quoteNode.textContent !== quote) quoteNode.textContent = quote;
     $('strength').hidden = tip || trialActive;
-    $('quote').hidden = tip;
-    $('advice').hidden = !tip;
-    if (tip) $('advice').textContent = explainHint(hint);
+    $('speech-close').hidden = !dismissible || !showQuote;
+    const advice = $('advice');
+    const adviceLine = tip ? explainHint(hint.move) : '';
+    advice.hidden = !tip;
+    if (advice.textContent !== adviceLine) advice.textContent = adviceLine;
     $('trial-feedback').hidden = !trial?.feedback;
     if (trial?.feedback) {
       $('trial-feedback').textContent = t(trial.feedback);
       $('trial-feedback').classList.toggle('error', trial.error);
     }
-    $('speech').hidden = learning || (!tip && !quote);
+    $('speech').hidden = learning || (!tip && !showQuote);
+    $('match-menu').hidden = practicing || !!result;
     $('tools').hidden = practicing;
     $('return').hidden = !learning;
     $('skip-trial').hidden = !trialActive || solved;
-    $('hint').hidden = !!result || solved;
-    $('hint').disabled = thinkingHint || game.turn() !== 'w';
+    const hintButton = $('hint');
+    const hintLabel = t((!practicing && hint) || trial?.hintUsed ? 'revealHint' : 'hint');
+    if ($('hint-label').textContent !== hintLabel) $('hint-label').textContent = hintLabel;
+    hintButton.title = hintLabel + ' (H)';
+    hintButton.hidden = !!result || solved;
+    hintButton.disabled = game.turn() !== 'w';
+    hintButton.setAttribute('aria-disabled', String(hintButton.disabled || thinkingHint));
     $('undo').disabled = !played.length || !!result;
-    $('resign').disabled = !!result;
     $('advance').hidden = !solved && !result;
     $('advance').innerHTML = t(trialActive ? 'playGrimm' : result ? 'result' : 'next') + icon('next');
-    $('status').textContent = status();
-    $('status').classList.toggle('alert', game.isCheck() && !result && !lesson?.solved);
-    $('captures').replaceChildren();
-    if (!lesson) {
-      for (const move of played.filter(m => m.color === 'w' && m.captured)) {
-        const image = document.createElement('i');
-        image.className = 'sprite b' + move.captured;
-        image.title = locale.names[move.captured];
-        $('captures').append(image);
-      }
-    }
-    const contact = board.render(game, { selected, options, last: played.at(-1), hint, animate, names: locale.names, t,
-      target: lesson && !lesson.solved && lesson.index === 0 ? puzzle()[1].slice(2, 4) : null });
+    const statusNode = $('status');
+    const line = status(ragnarThinking);
+    if (statusNode.textContent !== line) statusNode.textContent = line;
+    statusNode.classList.toggle('alert', game.isCheck() && !result && !lesson?.solved);
+    renderCaptures();
+    renderHistory();
+    const contact = board.render(game, {
+      selected, options, last: played.at(-1), hint: hint?.revealed ? hint.move : null, animate, names: locale.names, t,
+      target: lesson && !lesson.solved && lesson.index === 0 ? puzzle()[1].slice(2, 4) : null
+    });
+    guardian.setDefeated(Boolean(result?.win), animate ? contact : 0);
     if (animate) {
+      if (guardianKey) reactToMove(animate, contact, guardianKey);
       const file = 'abcdefgh'.indexOf(animate.to[0]);
       const pan = (file - 3.5) * .075;
       audio.play(animate.captured ? 'capture' : 'move', {
@@ -343,6 +452,7 @@
       });
       if (solved || result?.win) audio.play('success', { delay: contact + .12 });
     }
+    return contact;
   }
 
   function play(move) {
@@ -378,14 +488,15 @@
   function select(sq, from) {
     if (result || lesson?.solved || trialSolved() || game.turn() !== 'w' || $('dialog').open) return;
     cancelSearch();
+    const practicing = !!(lesson || trial);
     if (from && game.get(from)?.color === 'w') {
-      clearSelection();
+      if (practicing) hint = null;
       choose(from);
     }
     if (game.get(sq)?.color === 'w') {
-      if (selected === sq) clearSelection();
+      if (selected === sq) clearSelection({ keepHint: !practicing });
       else {
-        if (hint?.from !== sq) hint = null;
+        if (practicing && hint?.move.from !== sq) hint = null;
         choose(sq);
         if (!options.length) {
           const message = game.isCheck() ? 'defendKing' : 'noMoves';
@@ -409,6 +520,8 @@
   function undo() {
     if (lesson || trial || result || !played.length) return;
     cancelSearch();
+    guardian.clearReaction();
+    hall.gust();
     clearSelection();
     do {
       game.undo();
@@ -416,6 +529,7 @@
       match().moves.pop();
     } while (game.turn() === 'b' && played.length);
     lastReply = 0;
+    dismissedRagnarReply = null;
     save();
     render();
   }
@@ -444,7 +558,7 @@
     pending = null;
     thinkingHint = false;
     if (!move) return render();
-    if (forHint) showHint(move);
+    if (forHint) showHint(move, false);
     else play(move);
   }
   function startOpponent() {
@@ -452,9 +566,14 @@
     if (trial) replyInTrial();
     else search(false);
   }
-  function showHint(move) {
-    choose(move.from);
-    hint = options.find(m => m.to === move.to && m.promotion === move.promotion);
+  function showHint(move, revealed = true) {
+    const legal = game.moves({ square: move.from, verbose: true });
+    const candidate = legal.find(m => m.to === move.to && m.promotion === move.promotion);
+    hint = candidate ? { move: candidate, revealed } : null;
+    if (candidate && revealed) {
+      selected = candidate.from;
+      options = legal;
+    }
     if (lesson) lesson.feedback = hint ? 'hint' : null;
     render();
   }
@@ -471,6 +590,8 @@
     } else if (lesson) {
       const code = puzzle()[1];
       showHint({ from: code.slice(0, 2), to: code.slice(2, 4), promotion: code[4] });
+    } else if (hint) {
+      showHint(hint.move);
     } else {
       clearSelection();
       search(true);
@@ -478,9 +599,11 @@
   }
 
   function startGrimmTrial() {
+    setHistoryOpen(false);
     cancelSearch();
     $('dialog').close();
     enterStage();
+    guardian.show(null);
     lesson = null;
     result = null;
     trial = { hintUsed: false, feedback: null, error: false };
@@ -541,6 +664,7 @@
   }
 
   function modal(title, body, kind = '') {
+    clearTimeout(resultTimer);
     cancelSearch();
     if (!$('stage').hidden) render();
     $('dialog').className = kind;
@@ -582,9 +706,9 @@
     locale.rivals.forEach((opponent, i) => {
       const locked = i > state.wins;
       const won = i < state.wins;
-      const stored = state.floors[i];
-      const info = locked ? t('locked') : won ? t('cleared') : stored.resigned ? t('result')
-        : stored.moves.length ? t('resume') : locale.levels[i];
+      const { turn, ended } = locked || won ? {} : towerMatchSummary(i);
+      const info = locked ? t('locked') : won ? t('cleared') : ended ? t(ended)
+        : turn ? t('resume') : locale.levels[i];
       const button = action('', () => {
         if (locked) return;
         openFloor(i);
@@ -597,6 +721,24 @@
     trialButton.insertAdjacentHTML('beforeend', icon('next'));
   }
 
+  function showMatchMenu() {
+    if (result || lesson || trial) return;
+    modal(t('matchMenu'), '');
+    action(t('keepPlaying'), dismiss);
+    const resign = action(t('resign'), confirmResignation, 'link resign-action');
+    resign.insertAdjacentHTML('afterbegin', icon('flag'));
+  }
+
+  function confirmResignation() {
+    modal(t('confirmResign'), '<p>' + t('resignDetails') + '</p>');
+    action(t('keepPlaying'), dismiss);
+    action(t('resign'), () => {
+      match().resigned = true;
+      clearSelection();
+      afterMove();
+    }, 'link resign-action');
+  }
+
   function showSettings() {
     modal(t('settings'), `
       <div class="setting-row">
@@ -605,6 +747,17 @@
           <option value="en" lang="en">English</option>
           <option value="uk" lang="uk">Українська</option>
         </select>
+      </div>
+      <div class="setting-row">
+        <label for="board-view" data-text="boardView">${t('boardView')}</label>
+        <select id="board-view" class="metal">
+          <option value="perspective" data-text="boardPerspective">${t('boardPerspective')}</option>
+          <option value="flat" data-text="boardFlat">${t('boardFlat')}</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label for="show-coordinates" data-text="showCoordinates">${t('showCoordinates')}</label>
+        <input id="show-coordinates" type="checkbox">
       </div>
       <div class="setting-row">
         <label for="sound-enabled" data-text="sound">${t('sound')}</label>
@@ -625,6 +778,22 @@
       applyLanguage(language.value);
       save();
       if (!$('stage').hidden) render();
+    };
+
+    const view = $('board-view');
+    view.value = state.boardView;
+    view.onchange = () => {
+      state.boardView = view.value;
+      board.setView(state.boardView);
+      save();
+    };
+
+    const coordinates = $('show-coordinates');
+    coordinates.checked = state.coordinates;
+    coordinates.onchange = () => {
+      state.coordinates = coordinates.checked;
+      board.setCoordinates(state.coordinates);
+      save();
     };
 
     const sound = $('sound-enabled');
@@ -718,28 +887,120 @@
     if (free()) action(t('chooseOpponent'), showDuel, 'link');
   }
 
-  function history() {
-    modal(t('log'), '<p>' + (free() ? t('freeMatch') : floorName(state.floor)) +
-      ' · ' + t('versus', { rival: rival().name }) + '</p>');
-    if (!played.length) {
-      $('modal').insertAdjacentHTML('beforeend', '<p>' + t('firstMove') + '</p>');
-    } else {
-      const table = document.createElement('table');
-      table.innerHTML = '<thead><tr><th>' + t('moveNumber') + '</th><th>' + t('white') + '</th><th>' + t('black') + '</th></tr></thead>';
-      const body = table.createTBody();
-      for (let i = 0; i < played.length; i += 2) {
-        const row = body.insertRow();
-        for (const text of [i / 2 + 1, played[i].san, played[i + 1]?.san || '…']) {
-          row.insertCell().textContent = text;
+  function renderCaptures() {
+    const taken = { w: {}, b: {} };
+    for (const { color, captured } of played) {
+      if (captured) taken[color][captured] = (taken[color][captured] || 0) + 1;
+    }
+
+    let balance = 0;
+    if (!lesson && !trial) {
+      for (const rank of game.board()) {
+        for (const piece of rank) {
+          if (piece) balance += (piece.color === 'w' ? 1 : -1) * pieceValues[piece.type];
         }
       }
-      $('modal').append(table);
-      const notation = document.createElement('p');
-      notation.className = 'notation';
-      notation.textContent = t('notation');
-      $('modal').append(notation);
     }
-    action(t('backToBoard'), dismiss);
+
+    for (const color of ['w', 'b']) {
+      const row = $(color + '-captures');
+      row.hidden = !!lesson;
+      if (row.hidden) continue;
+      const pieces = row.querySelector('.capture-pieces');
+      const opponent = color === 'w' ? 'b' : 'w';
+      const counts = Object.entries(taken[color]).sort(([a], [b]) => pieceValues[b] - pieceValues[a] || a.localeCompare(b));
+      const key = state.language + JSON.stringify(counts);
+      if (pieces.dataset.counts !== key) {
+        pieces.dataset.counts = key;
+        pieces.replaceChildren();
+        for (const [type, count] of counts) {
+          const label = locale.names[type] + (count > 1 ? ' ×' + count : '');
+          const group = document.createElement('span');
+          group.className = 'captured-piece';
+          group.title = label;
+          group.setAttribute('role', 'img');
+          group.setAttribute('aria-label', label);
+          const sprite = document.createElement('i');
+          sprite.className = 'sprite ' + opponent + type;
+          sprite.setAttribute('aria-hidden', 'true');
+          group.append(sprite);
+          if (count > 1) {
+            const amount = document.createElement('span');
+            amount.textContent = '×' + count;
+            amount.setAttribute('aria-hidden', 'true');
+            group.append(amount);
+          }
+          pieces.append(group);
+        }
+      }
+      row.querySelector('.capture-empty').hidden = counts.length > 0;
+      const advantage = row.querySelector('.material-ahead');
+      const points = color === 'w' ? balance : -balance;
+      advantage.hidden = points <= 0;
+      if (points > 0) {
+        const label = t('materialLead', { points });
+        advantage.textContent = '+' + points;
+        advantage.title = label;
+        advantage.setAttribute('aria-label', label);
+      }
+    }
+  }
+
+  function renderHistory(follow = false) {
+    if ($('match-history').hidden) return;
+    const body = $('history-moves');
+    const scroll = $('history-scroll');
+    const atBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 28;
+    const notation = played.map(move => move.san).join(' ');
+    const changed = body.dataset.moves !== notation;
+    if (changed) {
+      body.dataset.moves = notation;
+      body.replaceChildren();
+      for (let index = 0; index < played.length; index += 2) {
+        const row = body.insertRow();
+        const number = document.createElement('th');
+        number.scope = 'row';
+        number.textContent = index / 2 + 1;
+        row.append(number);
+        for (let offset = 0; offset < 2; offset++) {
+          const cell = row.insertCell();
+          cell.textContent = played[index + offset]?.san || '…';
+          if (index + offset === played.length - 1) {
+            cell.className = 'latest-move';
+            cell.setAttribute('aria-current', 'true');
+          }
+        }
+      }
+      const hasMoves = played.length > 0;
+      $('history-first').hidden = hasMoves;
+      scroll.hidden = !hasMoves;
+      $('history-notation').hidden = !hasMoves;
+    }
+    if (follow || (changed && atBottom)) scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  function setHistoryOpen(open) {
+    const panel = $('match-history');
+    if (panel.hidden === !open) return;
+    const hadFocus = panel.contains(document.activeElement);
+    const white = $('w-captures');
+    const black = $('b-captures');
+    panel.hidden = !open;
+    $('log').setAttribute('aria-expanded', String(open));
+    if (open) {
+      $('history-captures').append(white, black);
+      renderHistory(true);
+      $('history-close').focus({ preventScroll: true });
+      if (getComputedStyle(panel).position !== 'fixed') panel.scrollIntoView({ block: 'end' });
+    } else {
+      $('white-capture-slot').append(white);
+      $('black-capture-slot').append(black);
+      if (hadFocus) $('log').focus({ preventScroll: true });
+    }
+  }
+
+  function toggleHistory() {
+    if (!$('tools').hidden) setHistoryOpen($('match-history').hidden);
   }
 
   function showLessons() {
@@ -762,8 +1023,9 @@
     let message = '';
     if (lesson.solved) {
       message = t('correct') + ' ' + lessonText(lesson.index).puzzles[lesson.step][1];
-    } else if (hintNote && hint) {
-      message = hint.from + ' → ' + hint.to + (hint.promotion ? ' · ' + locale.names[hint.promotion] : '');
+    } else if (hintNote && hint?.revealed) {
+      const { from, to, promotion } = hint.move;
+      message = from + ' → ' + to + (promotion ? ' · ' + locale.names[promotion] : '');
     } else if (key && !hintNote) {
       message = t(key);
     }
@@ -771,6 +1033,7 @@
     $('feedback').classList.toggle('error', !!key && !hintNote && !lesson.solved);
   }
   function startLesson(index, step) {
+    setHistoryOpen(false);
     cancelSearch();
     $('dialog').close();
     const cameFromMenu = enterStage();
@@ -797,14 +1060,11 @@
     action(t('backToMatch'), returnToMatch, remaining < 0 ? 'metal lit' : 'link');
     action(t('allLessons'), showLessons, 'link');
   };
-  $('resign').onclick = () => {
-    modal(t('confirmResign'), '<p>' + t('resignDetails') + '</p>');
-    action(t('keepPlaying'), dismiss);
-    action(t('resign'), () => {
-      match().resigned = true;
-      clearSelection();
-      afterMove();
-    }, 'link');
+  $('match-menu').onclick = showMatchMenu;
+  $('speech-close').onclick = () => {
+    dismissedRagnarReply = lastReply;
+    render();
+    focusBoard();
   };
   $('home-button').onclick = showHome;
   $('home-settings').onclick = showSettings;
@@ -824,7 +1084,8 @@
   $('tower').onclick = showTower;
   $('return').onclick = returnToMatch;
   $('skip-trial').onclick = finishTrial;
-  $('log').onclick = history;
+  $('log').onclick = toggleHistory;
+  $('history-close').onclick = () => setHistoryOpen(false);
   $('hint').onclick = suggest;
   $('undo').onclick = undo;
   $('close').onclick = dismiss;
@@ -839,7 +1100,12 @@
         || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.code === 'KeyH') suggest();
     if (e.code === 'KeyU') undo();
+    if (e.code === 'KeyL') toggleHistory();
     if (e.key === 'Escape') {
+      if (!$('match-history').hidden) {
+        setHistoryOpen(false);
+        return;
+      }
       if (hall.dismissNote()) return;
       cancelSearch();
       clearSelection();
@@ -864,4 +1130,5 @@
     $('home-embers').append(ember);
   }
   applyLanguage(state.language);
+  cover.setVisible(true);
 })();

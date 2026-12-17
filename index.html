@@ -17,6 +17,7 @@
   <script defer src="bot.js"></script>
   <script defer src="board.js"></script>
   <script defer src="prop-motion.js"></script>
+  <script defer src="scene-motion.js"></script>
   <script defer src="audio.js"></script>
   <script defer src="arena.js"></script>
   <script defer src="game.js"></script>
@@ -25,6 +26,7 @@
   <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2ZM12 6v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></symbol>
+      <symbol id="i-rook" viewBox="0 0 24 24"><path d="M5 3h4v4h6V3h4v7l-3 3v4l3 2v2H5v-2l3-2v-4l-3-3ZM8 13h8m-8 4h8"/></symbol>
       <symbol id="i-duel" viewBox="0 0 24 24"><path d="M3 2l4 1 12 13-3 3L3 6Zm11 18 6-6m-2 4 4 4M14.5 8 18 4l4-1-1 4-4 4M9 14l-4 4m5 2-6-6m3 3-5 5"/></symbol>
       <symbol id="i-settings" viewBox="0 0 24 24">
         <path d="M10 3h4l.6 2.8 1.8.8 2.5-1.6 2.1 3.6-2 2v2.8l2 2-2.1 3.6-2.5-1.6-1.8.8L14 21h-4l-.6-2.8-1.8-.8-2.5 1.6L3 15.4l2-2v-2.8l-2-2L5.1 5l2.5 1.6 1.8-.8Z"/>
@@ -44,49 +46,57 @@
 
   <main id="home" aria-labelledby="home-title">
     <img class="home-art" src="assets/cover-v2.png" alt="" fetchpriority="high">
+    <canvas id="cover-motion" aria-hidden="true"></canvas>
     <div class="home-shade" aria-hidden="true"></div>
     <div id="home-embers" aria-hidden="true"></div>
-    <button id="home-settings" class="metal square" type="button" aria-haspopup="dialog" aria-label="Settings" data-label="settings">
-      <svg aria-hidden="true"><use href="#i-settings"/></svg>
-    </button>
-
     <section class="home-panel">
       <img class="home-crest" src="assets/crest.svg" alt="">
       <h1 id="home-title" data-text="title">Gambit Tower</h1>
       <p class="home-intro" data-text="homeIntro">Win three games of chess and help Chip reach the crown.</p>
       <div class="home-actions" role="group" aria-label="Game modes" data-label="homeModes">
         <button id="home-campaign" class="home-card home-primary">
-          <i class="sprite wr" aria-hidden="true"></i>
+          <svg aria-hidden="true"><use href="#i-rook"/></svg>
           <span><strong id="home-campaign-title">Begin the climb</strong><small id="home-floor"></small></span>
           <svg aria-hidden="true"><use href="#i-next"/></svg>
         </button>
         <button id="home-lessons" class="home-card">
           <svg aria-hidden="true"><use href="#i-book"/></svg>
-          <span><strong id="home-lessons-title">Lessons</strong><small id="home-progress"></small></span>
+          <span>
+            <strong id="home-lessons-title">Lessons</strong>
+            <small id="home-progress"></small>
+            <span id="home-lessons-summary" class="visually-hidden" hidden></span>
+          </span>
           <svg aria-hidden="true"><use href="#i-next"/></svg>
         </button>
         <button id="home-duel" class="home-card">
           <svg aria-hidden="true"><use href="#i-duel"/></svg>
-          <span><strong data-text="vsBot">Play the bot</strong><small data-text="freeMatch">Free play</small></span>
+          <span><strong data-text="vsBot">Play the bot</strong><small data-text="duelChoice">Choose an opponent and difficulty</small></span>
           <svg aria-hidden="true"><use href="#i-next"/></svg>
         </button>
       </div>
-      <button id="home-map" class="home-map">
-        <span data-text="towerMap">Tower map</span>
-        <span id="home-wins"></span>
-        <svg aria-hidden="true"><use href="#i-next"/></svg>
-      </button>
+      <div class="home-footer">
+        <button id="home-map" class="home-map" aria-haspopup="dialog" aria-describedby="home-floor-summary">
+          <span data-text="towerMap">Tower map</span>
+          <span id="home-floors" aria-hidden="true"><i></i><i></i><i></i></span>
+          <svg aria-hidden="true"><use href="#i-next"/></svg>
+        </button>
+        <span id="home-floor-summary" class="visually-hidden"></span>
+        <button id="home-settings" type="button" aria-haspopup="dialog" aria-label="Settings" data-label="settings">
+          <svg aria-hidden="true"><use href="#i-settings"/></svg>
+        </button>
+      </div>
     </section>
   </main>
 
   <main id="stage" hidden>
     <div class="room" aria-hidden="true">
-      <div id="painting"></div>
+      <div id="painting"><div class="painting-table"></div></div>
       <canvas id="hall-motion"></canvas>
+      <canvas id="guardian-motion"></canvas>
     </div>
     <div class="shadows" aria-hidden="true"></div>
     <div id="dust" aria-hidden="true"></div>
-    <div id="moonlit-hall" hidden>
+    <div id="hall-scene" hidden>
       <div class="hall-effects" aria-hidden="true">
         <div class="candle-light"></div>
         <div class="candle-smoke"></div>
@@ -98,21 +108,15 @@
         <button id="hall-book" class="hall-prop" type="button" aria-controls="hall-note" aria-expanded="false" data-label="hallBook"></button>
         <button id="hall-skull" class="hall-prop" type="button" data-label="hallSkull"></button>
       </div>
-      <aside id="hall-note" aria-labelledby="hall-note-title" hidden>
-        <button id="hall-note-close" type="button" data-label="close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
-        <h2 id="hall-note-title" data-text="hallNoteTitle">Notes from the night watch</h2>
-        <p data-text="hallNote">I keep a candle lit by the door. In darkness the old skull remembers the moon.</p>
-      </aside>
       <p class="visually-hidden" id="hall-feedback" role="status"></p>
     </div>
     <header>
-      <button id="tower" title="Open tower map">
+      <button id="tower" type="button" aria-haspopup="dialog" title="Open tower map">
         <img src="assets/crest.svg" alt="">
-        <span><strong data-text="title">Gambit Tower</strong>
-          <span class="floor"><span id="floor"></span><svg><use href="#i-next"/></svg></span>
-        </span>
+        <span><strong data-text="towerMap">Tower map</strong><span class="floor" id="floor"></span></span>
       </button>
       <div id="stage-controls">
+        <button id="match-menu" class="metal" type="button" data-text="matchMenu" aria-haspopup="dialog" hidden>Match</button>
         <button id="home-button" class="metal square" type="button" aria-label="Main menu" data-label="homeMenu">
           <span class="menu-lines" aria-hidden="true"></span>
         </button>
@@ -123,6 +127,7 @@
     </header>
 
     <aside id="speech">
+      <button id="speech-close" type="button" data-label="dismissQuote" aria-label="Dismiss remark" title="Dismiss remark" hidden><svg aria-hidden="true"><use href="#i-close"/></svg></button>
       <div class="speaker"><h1 id="rival"></h1><span id="strength"></span></div>
       <p id="quote" aria-live="polite"></p>
       <p id="advice" aria-live="polite" hidden></p>
@@ -139,18 +144,42 @@
     <div id="board" aria-label="Chessboard, White at the bottom" data-label="board" role="group">
       <div id="surface"><div id="tiles"></div></div>
       <div id="figures" aria-hidden="true"></div>
+      <canvas id="hint-arrow" aria-hidden="true" hidden></canvas>
     </div>
 
-    <aside class="player">
+    <div class="player">
+      <aside id="hall-note" aria-labelledby="hall-note-title" hidden>
+        <button id="hall-note-close" type="button" data-label="close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        <h2 id="hall-note-title" data-text="hallNoteTitle">Notes from the night watch</h2>
+        <p data-text="hallNote">I keep a candle lit by the door. In darkness the old skull remembers the moon.</p>
+      </aside>
       <div class="portrait"><img id="chip-portrait" alt="Chip the Chihuahua in a red cloak" src="assets/chip.png"></div>
-      <div><strong data-text="chip">Chip</strong><small data-text="youWhite">You · White</small><div id="captures"></div></div>
-    </aside>
+      <div>
+        <strong data-text="chip">Chip</strong>
+        <small data-text="youWhite">You · White</small>
+        <div id="white-capture-slot" class="capture-slot">
+          <div id="w-captures" class="capture-row" hidden>
+            <span class="capture-side" data-text="white">White</span>
+            <span class="capture-empty" data-text="noCaptures">None</span>
+            <div class="capture-pieces"></div>
+            <span class="material-ahead" role="img" hidden></span>
+          </div>
+        </div>
+      </div>
+    </div>
     <div id="actions">
-      <button class="metal lit" id="hint" title="Hint (H)"><svg><use href="#i-hint"/></svg><span data-text="hint">Hint</span></button>
+      <div id="black-capture-slot" class="capture-slot">
+        <div id="b-captures" class="capture-row" hidden>
+          <span class="capture-side" data-text="black">Black</span>
+          <span class="capture-empty" data-text="noCaptures">None</span>
+          <div class="capture-pieces"></div>
+          <span class="material-ahead" role="img" hidden></span>
+        </div>
+      </div>
+      <button class="metal" id="hint" title="Hint (H)"><svg aria-hidden="true"><use href="#i-hint"/></svg><span id="hint-label" data-text="hint">Hint</span></button>
       <div id="tools">
         <button class="metal square" id="undo" data-label="undo" aria-label="Undo move" title="Undo move (U)"><svg><use href="#i-undo"/></svg></button>
-        <button class="metal square" id="log" data-label="log" aria-label="Move history" title="Move history"><svg><use href="#i-log"/></svg></button>
-        <button class="metal square" id="resign" data-label="resign" aria-label="Resign" title="Resign"><svg><use href="#i-flag"/></svg></button>
+        <button class="metal square" id="log" type="button" data-label="log" aria-label="Move history" title="Move history (L)" aria-controls="match-history" aria-expanded="false" aria-keyshortcuts="L"><svg aria-hidden="true"><use href="#i-log"/></svg></button>
       </div>
       <button class="metal" id="return" data-text="backToMatch" hidden>Back to game</button>
       <button class="metal" id="skip-trial" data-text="skipTrial" hidden>Skip trial</button>
@@ -158,6 +187,26 @@
     </div>
     <div class="turn"><span class="rule"></span><span id="status" role="status"></span><span class="rule"></span></div>
   </main>
+  <aside id="match-history" aria-labelledby="history-title" hidden>
+    <div class="history-heading">
+      <h2 id="history-title" data-text="log">Move history</h2>
+      <button class="metal square" id="history-close" type="button" data-label="close" aria-label="Close" title="Close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div id="history-captures" role="group" aria-labelledby="captures-title">
+      <h3 id="captures-title" data-text="capturedPieces">Captured pieces</h3>
+    </div>
+    <p id="history-first" data-text="firstMove">Make the first move as White.</p>
+    <div id="history-scroll" role="region" aria-labelledby="history-title" tabindex="0" hidden>
+      <table class="history-table">
+        <thead><tr><th scope="col" data-text="moveNumber">No.</th><th scope="col" data-text="white">White</th><th scope="col" data-text="black">Black</th></tr></thead>
+        <tbody id="history-moves"></tbody>
+      </table>
+    </div>
+    <details id="history-notation" hidden>
+      <summary data-text="notationGuide">Notation guide</summary>
+      <p class="notation" data-text="notation"></p>
+    </details>
+  </aside>
   <div id="notice" role="status" hidden></div>
   <noscript>Enable JavaScript in your browser to play.<br><span lang="uk">Щоб грати, увімкніть JavaScript у браузері.</span></noscript>
   <dialog id="dialog" aria-labelledby="modal-heading">

@@ -1,17 +1,20 @@
 'use strict';
 
-// The grid is a single projected plane. The upright pieces share its hit targets.
+// The tiles form one plane. Figures are drawn upright above it.
 window.createBoard = function createBoard(onSquare) {
   const box = document.getElementById('board');
   const plane = document.getElementById('surface');
   const grid = document.getElementById('tiles');
   const layer = document.getElementById('figures');
+  const hintArrow = document.getElementById('hint-arrow');
+  const arrowInk = hintArrow.getContext('2d');
   const cells = new Map();
   const figures = new Map();
   const files = 'abcdefgh';
   const squares = window.ChessLib.SQUARES;
   let focus = 'e2';
   let drag = null;
+  let shownHint = null;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   paintGrain();
 
@@ -55,9 +58,7 @@ window.createBoard = function createBoard(onSquare) {
 
   for (let i = 0; i < 8; i++) {
     label(files[i], 'south', i);
-    label(files[i], 'north', i);
     label(8 - i, 'west', i);
-    label(8 - i, 'east', i);
   }
   for (const corner of ['nw', 'ne', 'sw', 'se']) {
     const ornament = document.createElement('i');
@@ -83,26 +84,100 @@ window.createBoard = function createBoard(onSquare) {
   function project() {
     const w = box.clientWidth, h = box.clientHeight;
     if (!w || !h) return;
-    const r = Number(getComputedStyle(box).getPropertyValue('--ratio'));
-    const dx = (1 - r) * w / 2;
-    plane.style.transform = 'matrix3d(' + [
-      r, 0, 0, 0, -dx / h, r, 0, (r - 1) / h, 0, 0, 1, 0, dx, 0, 0, 1
-    ].join(',') + ')';
+    if (box.classList.contains('flat')) {
+      plane.style.transform = '';
+    } else {
+      const ratio = Number(getComputedStyle(box).getPropertyValue('--ratio'));
+      const inset = (1 - ratio) * w / 2;
+      plane.style.transform = 'matrix3d(' + [
+        ratio, 0, 0, 0, -inset / h, ratio, 0, (ratio - 1) / h, 0, 0, 1, 0, inset, 0, 0, 1
+      ].join(',') + ')';
+    }
     for (const [sq, node] of figures) place(node, sq);
+    paintHintArrow();
+  }
+
+  function setView(view) {
+    cancelDrag();
+    box.classList.toggle('flat', view === 'flat');
+    project();
   }
 
   function place(node, sq) {
     const area = box.getBoundingClientRect();
     const cell = cells.get(sq).getBoundingClientRect();
-    const size = Math.min(cell.width * 1.02, cell.height * 1.38);
+    const flat = box.classList.contains('flat');
+    const rank = Number(sq[1]);
+    const heightRatio = 1.29 - .14 * (8 - rank) / 7;
+    const size = flat ? Math.min(cell.width, cell.height) * .86 : Math.min(cell.width * .97, cell.height * heightRatio);
+    const base = flat ? .93 : .86;
     node.style.left = (cell.left + cell.width / 2 - area.left) + 'px';
-    node.style.top = (cell.top + cell.height * 0.86 - area.top) + 'px';
+    node.style.top = (cell.top + cell.height * base - area.top) + 'px';
     node.style.width = size + 'px';
-    node.style.zIndex = 9 - Number(sq[1]);
+    node.style.zIndex = 9 - rank;
+  }
+
+  function paintHintArrow() {
+    hintArrow.hidden = !shownHint || !arrowInk;
+    if (hintArrow.hidden) return;
+    const board = box.getBoundingClientRect();
+    if (!board.width || !board.height) return;
+
+    const from = cells.get(shownHint.from).getBoundingClientRect();
+    const to = cells.get(shownHint.to).getBoundingClientRect();
+    const startX = from.left + from.width / 2 - board.left;
+    const startY = from.top + from.height / 2 - board.top;
+    const tipX = to.left + to.width / 2 - board.left;
+    const tipY = to.top + to.height / 2 - board.top;
+    const dx = tipX - startX;
+    const dy = tipY - startY;
+    const distance = Math.hypot(dx, dy);
+    if (!distance) return;
+    const bend = Math.min(distance * .18, 30) / distance;
+    const curveX = (startX + tipX) / 2 - dy * bend;
+    const curveY = (startY + tipY) / 2 + dx * bend;
+    const angle = Math.atan2(tipY - curveY, tipX - curveX);
+    const headLength = Math.min(distance * .45, 17, Math.min(to.width, to.height) * .44);
+    const headHalfWidth = headLength * .53;
+    const headX = tipX - Math.cos(angle) * headLength;
+    const headY = tipY - Math.sin(angle) * headLength;
+
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.ceil(board.width * scale);
+    const height = Math.ceil(board.height * scale);
+    if (hintArrow.width !== width) hintArrow.width = width;
+    if (hintArrow.height !== height) hintArrow.height = height;
+    arrowInk.setTransform(width / board.width, 0, 0, height / board.height, 0, 0);
+    arrowInk.clearRect(0, 0, board.width, board.height);
+    arrowInk.lineCap = 'round';
+    arrowInk.lineJoin = 'round';
+
+    const lineWidth = Math.max(2, Math.min(5, headLength * .34));
+    arrowInk.beginPath();
+    arrowInk.moveTo(startX, startY);
+    arrowInk.quadraticCurveTo(curveX, curveY, headX, headY);
+    arrowInk.strokeStyle = '#281808';
+    arrowInk.lineWidth = lineWidth + 2;
+    arrowInk.stroke();
+    arrowInk.strokeStyle = '#f9cc71';
+    arrowInk.lineWidth = lineWidth;
+    arrowInk.stroke();
+
+    arrowInk.beginPath();
+    arrowInk.moveTo(tipX, tipY);
+    arrowInk.lineTo(headX - Math.sin(angle) * headHalfWidth, headY + Math.cos(angle) * headHalfWidth);
+    arrowInk.lineTo(headX + Math.sin(angle) * headHalfWidth, headY - Math.cos(angle) * headHalfWidth);
+    arrowInk.closePath();
+    arrowInk.strokeStyle = '#281808';
+    arrowInk.lineWidth = 2;
+    arrowInk.stroke();
+    arrowInk.fillStyle = '#ffe1a0';
+    arrowInk.fill();
   }
 
   function render(game, { selected, options, last, hint, target, animate, names, t }) {
     cancelDrag();
+    box.classList.toggle('has-selection', Boolean(selected));
     const checked = game.isCheck() ? game.turn() : null;
     const origin = animate && figures.get(animate.from)?.getBoundingClientRect();
     let contactDelay = 0;
@@ -117,6 +192,7 @@ window.createBoard = function createBoard(onSquare) {
       cell.classList.toggle('attack', !!legal?.captured);
       cell.classList.toggle('check', check);
       cell.classList.toggle('target', isTarget);
+      cell.classList.toggle('hint-target', sq === hint?.to);
       cell.classList.toggle('source', sq === hint?.from);
       cell.setAttribute('aria-pressed', String(sq === selected));
       const desc = man ? names[man.type] + ', ' + t(man.color === 'w' ? 'white' : 'black') : t('empty');
@@ -166,6 +242,8 @@ window.createBoard = function createBoard(onSquare) {
         ], { duration });
       }
     }
+    shownHint = hint;
+    paintHintArrow();
     return contactDelay;
   }
 
@@ -203,8 +281,8 @@ window.createBoard = function createBoard(onSquare) {
     const to = squareAt(document.elementFromPoint(e.clientX, e.clientY));
     const { from, ghost } = drag;
     cancelDrag();
-    if (from === to) onSquare(from);
-    else if (ghost && to) onSquare(to, from);
+    if (ghost && to && from !== to) onSquare(to, from);
+    else if (!ghost && from === to) onSquare(from);
   });
   box.addEventListener('lostpointercapture', cancelDrag);
   box.addEventListener('pointercancel', cancelDrag);
@@ -222,5 +300,11 @@ window.createBoard = function createBoard(onSquare) {
   });
   new ResizeObserver(project).observe(box);
   project();
-  return { render };
+  return {
+    render,
+    setView,
+    setCoordinates(visible) {
+      box.classList.toggle('coordinates-hidden', !visible);
+    }
+  };
 };

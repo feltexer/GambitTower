@@ -2,9 +2,9 @@
 
 window.createHallMotion = function createHallMotion(canvas) {
   const ctx = canvas.getContext('2d');
-  if (!ctx) return { show() {}, hide() {}, candles() {}, book() {}, skull() {}, clearSkull() {} };
+  if (!ctx) return { show() {}, hide() {}, candles() {}, book() {}, skull() {}, clearSkull() {}, gust() {} };
 
-  // Coordinates use the original 1774 × 887 painting. Only these small areas move.
+  // All three 1774 × 887 paintings share the same candle, book and skull placement.
   const wicks = [
     { x: 69, y: 337, flame: 24, reach: 51, width: 14 },
     { x: 121, y: 223, flame: 34, reach: 66, width: 18 },
@@ -14,22 +14,19 @@ window.createHallMotion = function createHallMotion(canvas) {
     { x: 1498, y: 458, flame: 30, reach: 68, width: 16 },
     { x: 1704, y: 471, flame: 40, reach: 79, width: 18 }
   ];
-  const image = new Image();
+  const paintings = new Map();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const stage = canvas.closest('main');
   const radius = Math.PI * 2;
-  let loaded = false, started = false, visible = false, frame;
+  const lightFade = .24;
+  const bookLanding = .38;
+  const bookSettle = .14;
+  const bookDustDuration = .98;
+  let image, patches, frame;
   let lastFrame = -Infinity;
-  let patches = [];
-  let lit = true, flameChanged = -Infinity;
-  let bookTarget = 0, bookFrom = 0, bookChanged = -Infinity;
+  let lit = true, flameFrom = 1, flameChanged = -Infinity, gustAt = Infinity;
+  let bookStarted = -Infinity;
   let skullStarted = -Infinity, moon = false;
-
-  function polygon(points) {
-    ctx.beginPath();
-    points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-    ctx.closePath();
-  }
 
   function linear(x0, y0, x1, y1, stops) {
     const ink = ctx.createLinearGradient(x0, y0, x1, y1);
@@ -54,11 +51,11 @@ window.createHallMotion = function createHallMotion(canvas) {
     patch.width = w;
     patch.height = h;
     const paint = patch.getContext('2d');
-    // Borrow the stone and shadow next to each flame. Feather the seam into the source art.
-    paint.filter = 'blur(1.6px) brightness(.77) saturate(.8)';
+    // Feather the nearby stone and leather over the painted flame.
+    paint.filter = 'blur(1.2px)';
     paint.drawImage(image, left - 11, top - 4, 12, h + 8, -4, -4, w + 8, h + 8);
-    paint.globalAlpha = .46;
-    paint.drawImage(image, x + width - 2, top - 4, 11, h + 8, -4, -4, w + 8, h + 8);
+    paint.globalAlpha = .5;
+    paint.drawImage(image, x + width - 1, top - 4, 12, h + 8, -4, -4, w + 8, h + 8);
     paint.globalAlpha = 1;
     paint.filter = 'none';
     paint.globalCompositeOperation = 'destination-in';
@@ -88,6 +85,7 @@ window.createHallMotion = function createHallMotion(canvas) {
     const half = Math.max(2.4, height * .123) * (.79 + size * .21);
     ctx.save();
     ctx.translate(x, y);
+    ctx.globalAlpha = size;
     const lightSize = 10 + h * .78;
     glow(lean * .25, -h * .52, lightSize, 'rgba(255,154,42,.53)', 'rgba(255,106,23,0)');
     ctx.fillStyle = linear(0, -h, 0, 4, [[0, '#fb9a3e80'], [.31, '#ffa83c'], [.79, '#ffd779'], [1, '#73617d']]);
@@ -112,10 +110,11 @@ window.createHallMotion = function createHallMotion(canvas) {
     if (shift < 0 || shift > 1.35 || reduced.matches) return;
     ctx.save();
     ctx.translate(wick.x, wick.y - 5);
-    ctx.globalAlpha = Math.min(1, shift * 8) * (1 - shift / 1.35) * .52;
+    ctx.globalAlpha = Math.min(1, shift * 8) * (1 - shift / 1.35) * .78;
     const drift = shift * 16;
-    ctx.lineWidth = 2 + age * 3.8;
-    ctx.strokeStyle = linear(0, 0, drift, -80 * shift, [[0, '#b4aa9c36'], [.42, '#bdb6ac9c'], [1, '#bdb7aa00']]);
+    ctx.lineWidth = 1.4 + age * 3.5;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = linear(0, 0, drift, -80 * shift, [[0, '#b4aa9c55'], [.42, '#d1c9bdad'], [1, '#bdb7aa00']]);
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.bezierCurveTo(-3, -12, drift + 10 * Math.sin(time * 3 + wick.x), -28 * shift, drift - 14, -52 * shift);
@@ -124,116 +123,132 @@ window.createHallMotion = function createHallMotion(canvas) {
     ctx.restore();
   }
 
-  function drawCandles(time) {
+  function candleStrength(time) {
+    if (reduced.matches) return Number(lit);
+    const t = Math.min(1, Math.max(0, (time - flameChanged) / lightFade));
+    const eased = 1 - (1 - t) ** 2;
+    return flameFrom + (Number(lit) - flameFrom) * eased;
+  }
+
+  function candleShade(strength) {
+    return 'saturate(' + (.24 + strength * .76) + ') brightness(' + (.70 + strength * .30) + ')';
+  }
+
+  function drawWick(x, y, ember) {
+    ctx.save();
+    ctx.strokeStyle = '#2c2120';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x, y + 1);
+    ctx.quadraticCurveTo(x + 1.1, y - 2, x - .8, y - 5);
+    ctx.stroke();
+    ctx.fillStyle = '#8b7665';
+    ctx.fillRect(x - 1.4, y - 5.5, 1.2, 1.2);
+    if (ember > 0) {
+      ctx.globalAlpha = ember;
+      ctx.fillStyle = '#ee8d48';
+      ctx.fillRect(x - 1.6, y - 5.7, 1.9, 1.6);
+    }
+    ctx.restore();
+  }
+
+  function drawCandles(time, strength, shade) {
+    if (reduced.matches && lit) return;
     const age = Math.max(0, time - flameChanged);
+    const gustAge = time - gustAt;
+    const gust = gustAge > 0 && gustAge < .55 ? 11 * Math.sin(gustAge / .55 * Math.PI) : 0;
     for (const [i, wick] of wicks.entries()) {
-      if (!reduced.matches || !lit) {
-        const { patch, left, top } = patches[i];
-        ctx.drawImage(patch, left, top);
+      const { patch, left, top } = patches[i];
+      ctx.filter = shade;
+      ctx.drawImage(patch, left, top);
+      ctx.filter = 'none';
+      if (strength < .55) {
+        const ember = !lit && !reduced.matches ? Math.max(0, .66 - age) : 0;
+        drawWick(wick.x, wick.y, ember);
       }
-      if (!reduced.matches) {
-        const size = lit ? Math.min(1, Math.max(0, age - i * .025) / .16) : Math.max(0, 1 - age / .16) ** 2;
-        flame(wick, time, size, lit ? 0 : -14 * Math.min(1, age / .16));
-        if (!lit) smoke(wick, age, time);
-      }
-      if (!lit && age > .1) {
-        ctx.fillStyle = '#322024';
-        ctx.fillRect(wick.x - .9, wick.y - 4, 1.8, 4);
-        if (age < .65 && !reduced.matches) {
-          ctx.fillStyle = 'rgba(224,112,44,' + (.67 * (1 - age / .65)) + ')';
-          ctx.fillRect(wick.x - .75, wick.y - 4, 1.5, 2);
-        }
-      }
+      const lean = lit ? gust * (wick.x < canvas.width / 2 ? -1 : 1) : -12 * (1 - strength);
+      flame(wick, time, strength, lean);
+      if (!lit) smoke(wick, age, time);
     }
   }
 
+  // The lower edge follows the seam above the second book in all three paintings.
+  const bookOutline = new Path2D(
+    'M0 386Q23 384 48 386L119 389Q150 388 174 392L196 393' +
+    'Q208 394 210 414Q213 438 205 450Q179 450 158 454' +
+    'L104 462Q78 465 49 466Q24 466 0 463Z'
+  );
 
-  function bookPosition(time) {
-    if (reduced.matches) return bookTarget;
-    const t = Math.min(1, Math.max(0, (time - bookChanged) / .46));
-    const eased = t * t * (3 - 2 * t);
-    return bookFrom + (bookTarget - bookFrom) * eased;
+  function drawBookJump(lift, shade) {
+    // The part left behind by the jump is a shadowed gap above the stationary lower book.
+    ctx.save();
+    ctx.clip(bookOutline);
+    ctx.fillStyle = linear(0, 422, 210, 448, [[0, '#1b1411'], [.48, '#242326'], [.85, '#242c33'], [1, '#2c3740']]);
+    ctx.fillRect(0, 384, 215, 85);
+    // Reuse a patch of masonry from the rear wall for texture in the gap.
+    ctx.globalAlpha = .52;
+    ctx.filter = 'brightness(.70)';
+    ctx.drawImage(image, 1605, 270, 74, 54, 0, 409, 215, 61);
+    ctx.globalAlpha = 1;
+    ctx.filter = 'none';
+    ctx.fillStyle = linear(92, 430, 98, 470, [[0, '#16100e00'], [1, '#130d0ac9']]);
+    ctx.fillRect(0, 384, 215, 85);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(0, -lift);
+    ctx.clip(bookOutline);
+    ctx.filter = shade;
+    ctx.drawImage(image, 0, 384, 214, 84, 0, 384, 214, 84);
+    ctx.restore();
   }
 
-  function drawPaper(amount) {
+  function drawBookDust(age) {
+    if (age <= 0 || age > bookDustDuration) return;
+    const fade = 1 - age / bookDustDuration;
+
     ctx.save();
-    ctx.globalAlpha = Math.min(1, amount * 3);
-    polygon([[6, 412], [22, 385], [105, 373], [193, 386], [211, 405], [115, 423]]);
-    ctx.fillStyle = linear(14, 378, 97, 429, [[0, '#7f5533'], [.29, '#b99561'], [.67, '#d6b981'], [1, '#856141']]);
-    ctx.fill();
-    ctx.clip();
-    // Bound sections curl down to the spine. The original, painted spine remains underneath.
-    ctx.fillStyle = linear(15, 390, 214, 397, [[0, '#a98b59'], [.27, '#dbc28d'], [.47, '#cba670'], [.53, '#8b6341'], [.61, '#c9ac75'], [1, '#c19c62']]);
-    ctx.beginPath();
-    ctx.moveTo(12, 405);
-    ctx.quadraticCurveTo(48, 366, 110, 387);
-    ctx.quadraticCurveTo(164, 369, 209, 396);
-    ctx.lineTo(211, 405);
-    ctx.quadraticCurveTo(161, 397, 114, 416);
-    ctx.quadraticCurveTo(69, 394, 9, 414);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#5338229c';
-    ctx.lineWidth = .85;
-    for (let b = 0; b < 5; b++) {
-      const row = b * 3.1;
+    for (let i = 0; i < 7; i++) {
+      const t = age - i % 3 * .04;
+      if (t <= 0) continue;
+      const x = 20 + i * 27 + (i - 2) * 7 * t;
+      const y = 461 - i * 2.2 - (19 + (i % 3) * 8) * t;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, .52);
+      ctx.globalAlpha = Math.min(1, t * 9) * fade ** 1.4 * .42;
+      glow(0, 0, 15 + t * 36 + (i % 3) * 6, '#cab494', '#cab49400');
+      ctx.restore();
+    }
+
+    for (let i = 0; i < 42; i++) {
+      const t = age - (i % 6) * .026;
+      if (t <= 0) continue;
+      const alongSpine = (i * 53 % 193) / 193;
+      const velocity = i * 17 % 77 - 30;
+      const x = 6 + alongSpine * 202 + velocity * t;
+      const y = 464 - 15 * alongSpine - (18 + i * 11 % 61) * t + 59 * t * t;
+      ctx.globalAlpha = Math.min(1, t * 22) * fade * (.56 + (i % 4) * .12);
+      ctx.fillStyle = i % 3 === 0 ? '#ead3ad' : '#c1ad8c';
       ctx.beginPath();
-      ctx.moveTo(25 + b * 2, 394 + row);
-      ctx.quadraticCurveTo(52, 382 + row, 97 - (b % 3) * 7, 396 + row);
-      ctx.moveTo(121, 395 + row);
-      ctx.quadraticCurveTo(153, 383 + row, 193 - (b % 2) * 7, 393 + row);
-      ctx.stroke();
+      ctx.ellipse(x, y, 1 + (i % 5) * .43, .75 + (i % 4) * .31, velocity * .026, 0, radius);
+      ctx.fill();
     }
-    ctx.strokeStyle = '#ffe9b782';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(15, 409);
-    ctx.quadraticCurveTo(57, 392, 109, 414);
-    ctx.quadraticCurveTo(162, 393, 207, 402);
-    ctx.stroke();
-    ctx.lineWidth = 1.15;
-    ctx.strokeStyle = '#5b3e31';
-    ctx.beginPath();
-    ctx.moveTo(109, 384);
-    ctx.quadraticCurveTo(114, 400, 114, 417);
-    ctx.stroke();
     ctx.restore();
   }
 
-  function drawBook(time) {
-    const amount = bookPosition(time);
-    if (amount <= .003) return;
-    drawPaper(amount);
-    // Rotate the cover around its far edge. The leather is sampled from the painted binding.
-    const angle = amount * 1.73;
-    const dx = -10 * Math.cos(angle), dy = 25 * Math.cos(angle) - 69 * Math.sin(angle);
-    const hingeX = 25, hingeY = 386, width = 171, rib = 5;
-    if (Math.abs(dy) < .7) return;
-    ctx.save();
-    ctx.transform(width, rib, dx, dy, hingeX, hingeY);
-    ctx.drawImage(image, 49, 399, 158, 53, 0, 0, 1, 1);
-    ctx.fillStyle = linear(0, 0, 0, 1, [[0, '#110c10a3'], [.35, '#411f1661'], [1, '#da8e4633']]);
-    ctx.fillRect(0, 0, 1, 1);
-    ctx.restore();
-    // A fine gold line and a shaded thickness follow the moving free edge.
-    polygon([[hingeX, hingeY], [hingeX + width, hingeY + rib],
-      [hingeX + width + dx, hingeY + rib + dy], [hingeX + dx, hingeY + dy]]);
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#261410';
-    ctx.lineWidth = 3.4;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(hingeX + dx + 2, hingeY + dy);
-    ctx.lineTo(hingeX + width + dx - 2, hingeY + rib + dy);
-    ctx.strokeStyle = '#d5a779ae';
-    ctx.lineWidth = 1.3;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(hingeX + 1, hingeY + 1);
-    ctx.lineTo(hingeX + width, hingeY + rib + 1);
-    ctx.strokeStyle = '#160e0e';
-    ctx.lineWidth = 3;
-    ctx.stroke();
+  function drawBook(time, shade) {
+    const age = time - bookStarted;
+    if (reduced.matches || age < 0 || age > bookLanding + bookDustDuration) return;
+    const rebound = age >= bookLanding;
+    const progress = rebound ? (age - bookLanding) / bookSettle : age / bookLanding;
+    if (progress < 1) {
+      const height = rebound ? 4 : 28;
+      const lift = height * 4 * progress * (1 - progress);
+      if (lift > .25) drawBookJump(lift, shade);
+    }
+    drawBookDust(age - bookLanding);
   }
 
   const jawOutline = new Path2D('M1530 494Q1538 499 1551 501L1568 502 1583 499 1595 491 1607 483 1614 485 1613 498Q1605 517 1580 524L1554 525Q1531 523 1529 511Z');
@@ -246,7 +261,7 @@ window.createHallMotion = function createHallMotion(canvas) {
     return .16 * Math.sin(Math.PI * phase) ** 1.7 * (1 - age * .88);
   }
 
-  function drawSkull(time) {
+  function drawSkull(time, shade) {
     const age = time - skullStarted;
     if (age < 0 || age > 1.78) return;
     const drop = jawAmount(age);
@@ -259,6 +274,7 @@ window.createHallMotion = function createHallMotion(canvas) {
       ctx.rotate(-drop);
       ctx.translate(-1614, -485);
       ctx.clip(jawOutline);
+      ctx.filter = shade;
       ctx.drawImage(image, 1527, 481, 89, 46, 1527, 481, 89, 46);
       ctx.restore();
     }
@@ -284,20 +300,22 @@ window.createHallMotion = function createHallMotion(canvas) {
     // The center of the arena never changes. Repaint only the two prop clusters.
     ctx.clearRect(0, 0, 355, 555);
     ctx.clearRect(1440, 290, canvas.width - 1440, 285);
-    drawCandles(time);
-    drawBook(time);
-    drawSkull(time);
+    const strength = candleStrength(time);
+    const shade = strength === 1 ? 'none' : candleShade(strength);
+    drawCandles(time, strength, shade);
+    drawBook(time, shade);
+    drawSkull(time, shade);
     lastFrame = time;
   }
 
   function requestFrame() {
-    if (!visible || !loaded || document.hidden || frame !== undefined) return;
+    if (!patches || document.hidden || frame !== undefined) return;
     frame = requestAnimationFrame(stamp => {
       frame = undefined;
-      if (!visible || document.hidden) return;
+      if (!patches || document.hidden) return;
       const time = stamp / 1000;
       const moving = !reduced.matches && (
-        lit || time - flameChanged < 1.48 || time - bookChanged < .46 || time - skullStarted < 1.8
+        lit || time - flameChanged < 1.48 || time - bookStarted < bookLanding + bookDustDuration || time - skullStarted < 1.8
       );
       if (!moving || time - lastFrame >= .032) paint(time);
       if (moving) requestFrame();
@@ -305,42 +323,43 @@ window.createHallMotion = function createHallMotion(canvas) {
   }
 
   function wake() {
-    if (!visible || !loaded) return;
     lastFrame = -Infinity;
     requestFrame();
   }
 
-  image.addEventListener('load', () => {
+  function preparePainting() {
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
     patches = wicks.map(cleanFlame);
-    loaded = true;
-    if (visible) {
-      stage.classList.add('live-props');
-      wake();
-    }
-  });
-
-  function show() {
-    visible = true;
-    if (loaded) stage.classList.add('live-props');
-    if (!started) {
-      started = true;
-      image.src = 'assets/wolf.png';
-    }
+    stage.classList.add('live-props');
     wake();
   }
 
+  function show(guardian) {
+    if (!paintings.has(guardian)) {
+      const painting = new Image();
+      painting.addEventListener('load', () => {
+        if (image === painting && !patches) preparePainting();
+      }, { once: true });
+      painting.src = 'assets/' + guardian + '.png';
+      paintings.set(guardian, painting);
+    }
+    image = paintings.get(guardian);
+    if (image.complete && image.naturalWidth) preparePainting();
+  }
+
   function hide() {
-    visible = false;
+    image = undefined;
+    patches = undefined;
     stage.classList.remove('live-props');
     if (frame !== undefined) cancelAnimationFrame(frame);
     frame = undefined;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     lit = true;
+    flameFrom = 1;
     flameChanged = -Infinity;
-    bookFrom = bookTarget = 0;
-    bookChanged = skullStarted = -Infinity;
+    gustAt = Infinity;
+    bookStarted = skullStarted = -Infinity;
   }
 
   document.addEventListener('visibilitychange', wake);
@@ -348,17 +367,23 @@ window.createHallMotion = function createHallMotion(canvas) {
   return {
     show,
     hide,
-    candles(on) {
-      lit = on;
-      flameChanged = performance.now() / 1000;
+    gust(delay) {
+      gustAt = delay === undefined ? Infinity : performance.now() / 1000 + delay;
       wake();
     },
-    book(open) {
+    candles(on) {
       const now = performance.now() / 1000;
-      bookFrom = bookPosition(now);
-      bookTarget = Number(open);
-      bookChanged = now;
+      flameFrom = candleStrength(now);
+      lit = on;
+      flameChanged = now;
       wake();
+    },
+    book() {
+      if (!patches || reduced.matches) return 0;
+      const now = performance.now() / 1000;
+      if (now - bookStarted >= bookLanding) bookStarted = now;
+      wake();
+      return (bookLanding - (now - bookStarted)) * 1000;
     },
     skull(dark) {
       moon = dark;
