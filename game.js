@@ -14,6 +14,7 @@
   const roman = ['I', 'II', 'III'];
   const storageKey = 'gambit-tower-v1';
   const pieceValues = { q: 9, r: 5, b: 3, n: 3, p: 1, k: 0 };
+  const pieceGlyphs = { q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
   const emptyMatch = () => ({ moves: [], resigned: false });
   const cleanStart = () => ({
     mode: 'tower', floor: 0, wins: 0, floors: rivals.map(emptyMatch),
@@ -63,6 +64,14 @@
 
   const state = restore();
   const historyWindow = window.createHistoryWindow($('match-history'));
+  const captureRows = Object.fromEntries(['w', 'b'].map(color => {
+    const card = $(color + '-captures');
+    const history = card.cloneNode(true);
+    history.id = 'history-' + color + '-captures';
+    $('history-captures').append(history);
+    return [color, [card, history]];
+  }));
+  let historyTrigger;
   const free = () => state.mode === 'free';
   const match = () => free() ? state.free : state.floors[state.floor];
   const enemy = () => free() ? state.free.enemy : state.floor;
@@ -113,6 +122,7 @@
     $('close').title = t('close');
     $('hall-note-close').title = t('close');
     hall.updateLanguage();
+    renderMaterialGuide();
     if (!$('notice').hidden && noticeMessage) $('notice').textContent = t(noticeMessage);
     renderHome();
   }
@@ -441,12 +451,13 @@
     const line = status(ragnarThinking);
     if (statusNode.textContent !== line) statusNode.textContent = line;
     statusNode.classList.toggle('alert', game.isCheck() && !result && !lesson?.solved);
-    renderCaptures();
+    renderPlayerState();
     renderHistory();
     const contact = board.render(game, {
       selected, options, last: played.at(-1), hint: hint?.revealed ? hint.move : null, animate, names: locale.names, t,
       target: lesson && !lesson.solved && lesson.index === 0 ? puzzle()[1].slice(2, 4) : null
     });
+    renderCaptures(animate, contact);
     guardian.setDefeated(Boolean(result?.win), animate ? contact : 0);
     if (animate) {
       if (guardianKey) reactToMove(animate, contact, guardianKey);
@@ -895,12 +906,54 @@
     if (free()) action(t('chooseOpponent'), showDuel, 'link');
   }
 
-  function renderCaptures() {
+  function renderPlayerState() {
+    let mode = 'waiting';
+    let label = t('playerWaiting');
+    if (result) {
+      mode = result.win ? 'victory' : result.title === 'draw' ? 'draw' : 'defeat';
+      label = t(result.title);
+    } else if (lesson?.solved || trialSolved()) {
+      mode = 'complete';
+      label = t(lesson ? 'correct' : 'trialComplete');
+    } else if (game.turn() === 'w') {
+      mode = game.isCheck() ? 'check' : 'ready';
+      label = t(game.isCheck() ? 'playerCheck' : thinkingHint ? 'searching' : 'yourTurn');
+    } else if (game.isCheck()) {
+      mode = 'opponent-check';
+      label = t('theirCheck');
+    }
+    if (mode === 'ready' && hint?.revealed) label = status(false);
+    $('player-card').dataset.playerState = mode;
+    if ($('player-state').textContent !== label) $('player-state').textContent = label;
+  }
+
+  function renderMaterialGuide() {
+    const values = $('material-guide').querySelector('.material-values');
+    values.replaceChildren();
+    for (const type of ['q', 'r', 'b', 'n', 'p']) {
+      const value = document.createElement('span');
+      const label = t('pieceValue', { piece: locale.names[type], points: pieceValues[type] });
+      value.setAttribute('role', 'img');
+      value.setAttribute('aria-label', label);
+      value.title = label;
+      const glyph = document.createElement('i');
+      glyph.className = 'capture-icon';
+      glyph.setAttribute('aria-hidden', 'true');
+      glyph.textContent = pieceGlyphs[type];
+      const number = document.createElement('span');
+      number.textContent = pieceValues[type];
+      number.setAttribute('aria-hidden', 'true');
+      value.append(glyph, number);
+      values.append(value);
+    }
+  }
+
+  function renderCaptures(animate, contact = 0) {
     const taken = { w: {}, b: {} };
     for (const { color, captured } of played) {
       if (captured) taken[color][captured] = (taken[color][captured] || 0) + 1;
     }
-
+    const hasCaptures = played.some(move => move.captured);
     let balance = 0;
     if (!lesson && !trial) {
       for (const rank of game.board()) {
@@ -911,43 +964,66 @@
     }
 
     for (const color of ['w', 'b']) {
-      const row = $(color + '-captures');
-      row.hidden = !!lesson;
-      if (row.hidden) continue;
-      const pieces = row.querySelector('.capture-pieces');
-      const opponent = color === 'w' ? 'b' : 'w';
       const counts = Object.entries(taken[color]).sort(([a], [b]) => pieceValues[b] - pieceValues[a] || a.localeCompare(b));
       const key = state.language + JSON.stringify(counts);
-      if (pieces.dataset.counts !== key) {
-        pieces.dataset.counts = key;
-        pieces.replaceChildren();
-        for (const [type, count] of counts) {
-          const label = locale.names[type] + (count > 1 ? ' ×' + count : '');
-          const group = document.createElement('span');
-          group.className = 'captured-piece';
-          group.title = label;
-          group.setAttribute('role', 'img');
-          group.setAttribute('aria-label', label);
-          const sprite = document.createElement('i');
-          sprite.className = 'sprite ' + opponent + type;
-          sprite.setAttribute('aria-hidden', 'true');
-          group.append(sprite);
-          if (count > 1) {
-            const amount = document.createElement('span');
-            amount.textContent = '×' + count;
-            amount.setAttribute('aria-hidden', 'true');
-            group.append(amount);
-          }
-          pieces.append(group);
-        }
-      }
-      row.querySelector('.capture-empty').hidden = counts.length > 0;
-      const advantage = row.querySelector('.material-ahead');
+      const labels = counts.map(([type, count]) => locale.names[type] + (count > 1 ? ' ×' + count : ''));
+      const total = counts.reduce((sum, [, count]) => sum + count, 0);
       const points = color === 'w' ? balance : -balance;
-      advantage.hidden = points <= 0;
-      if (points > 0) {
-        const label = t('materialLead', { points });
-        advantage.textContent = '+' + points;
+      const signed = points > 0 ? '+' + points : points < 0 ? '−' + Math.abs(points) : '0';
+      for (const row of captureRows[color]) {
+        row.hidden = !!lesson;
+        if (row.hidden) continue;
+        const pieces = row.querySelector('.capture-pieces');
+        const changed = pieces.dataset.counts !== key;
+        pieces.hidden = !counts.length;
+        pieces.disabled = !!trial;
+        pieces.title = t('captureDetails');
+        pieces.dataset.summary = t('capturedShort', { count: total });
+        pieces.setAttribute('aria-label', [t('captureHistory'), ...labels].join('. '));
+        if (changed) {
+          pieces.dataset.counts = key;
+          pieces.replaceChildren();
+          for (const [type, count] of counts) {
+            const group = document.createElement('span');
+            group.className = 'captured-piece';
+            group.dataset.piece = type;
+            group.title = locale.names[type] + (count > 1 ? ' ×' + count : '');
+            group.setAttribute('role', 'img');
+            group.setAttribute('aria-label', group.title);
+            const glyph = document.createElement('i');
+            glyph.className = 'capture-icon';
+            glyph.setAttribute('aria-hidden', 'true');
+            glyph.textContent = pieceGlyphs[type];
+            group.append(glyph);
+            if (count > 1) {
+              const amount = document.createElement('span');
+              amount.className = 'capture-count';
+              amount.textContent = '×' + count;
+              amount.setAttribute('aria-hidden', 'true');
+              group.append(amount);
+            }
+            pieces.append(group);
+          }
+        }
+        if (changed && animate?.captured && animate.color === color && !reducedMotion.matches
+            && row.getClientRects().length) {
+          const group = pieces.querySelector('[data-piece="' + animate.captured + '"]');
+          if (group) {
+            const effect = group.getClientRects().length ? group : pieces;
+            effect.style.setProperty('--capture-delay', Math.max(0, contact) + 's');
+            effect.classList.add('capture-new');
+            effect.addEventListener('animationend', () => {
+              effect.classList.remove('capture-new');
+              effect.style.removeProperty('--capture-delay');
+            }, { once: true });
+          }
+        }
+        row.querySelector('.capture-empty').hidden = counts.length > 0;
+        const advantage = row.querySelector('.material-ahead');
+        advantage.hidden = !!trial || (color === 'w' ? !hasCaptures && balance === 0 : points <= 0);
+        advantage.dataset.balance = points > 0 ? 'ahead' : points < 0 ? 'behind' : 'level';
+        advantage.querySelector('.material-value').textContent = signed;
+        const label = t('materialBalance', { points: signed });
         advantage.title = label;
         advantage.setAttribute('aria-label', label);
       }
@@ -987,25 +1063,26 @@
     if (follow || (changed && atBottom)) scroll.scrollTop = scroll.scrollHeight;
   }
 
-  function setHistoryOpen(open) {
+  function setHistoryOpen(open, trigger = $('log')) {
     const panel = $('match-history');
     if (panel.hidden === !open) return;
     const hadFocus = panel.contains(document.activeElement);
-    const white = $('w-captures');
-    const black = $('b-captures');
     panel.hidden = !open;
-    $('log').setAttribute('aria-expanded', String(open));
+    for (const button of [$('log'), ...document.querySelectorAll('.capture-pieces')]) {
+      button.setAttribute('aria-expanded', String(open));
+    }
     if (open) {
-      $('history-captures').append(white, black);
+      historyTrigger = trigger;
       historyWindow.open();
       renderHistory(true);
       $('history-close').focus({ preventScroll: true });
       if (getComputedStyle(panel).position !== 'fixed') panel.scrollIntoView({ block: 'end' });
     } else {
       historyWindow.close();
-      $('white-capture-slot').append(white);
-      $('black-capture-slot').append(black);
-      if (hadFocus) $('log').focus({ preventScroll: true });
+      if (hadFocus) {
+        const target = historyTrigger?.getClientRects().length && !historyTrigger.disabled ? historyTrigger : $('log');
+        target.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -1095,7 +1172,19 @@
   $('return').onclick = returnToMatch;
   $('skip-trial').onclick = finishTrial;
   $('log').onclick = toggleHistory;
+  for (const button of document.querySelectorAll('.capture-pieces')) {
+    button.addEventListener('click', () => {
+      if (!$('tools').hidden) setHistoryOpen($('match-history').hidden, button);
+    });
+  }
   $('history-close').onclick = () => setHistoryOpen(false);
+  reducedMotion.addEventListener('change', () => {
+    if (!reducedMotion.matches) return;
+    for (const effect of document.querySelectorAll('.capture-new')) {
+      effect.classList.remove('capture-new');
+      effect.style.removeProperty('--capture-delay');
+    }
+  });
   $('hint').onclick = suggest;
   $('undo').onclick = undo;
   $('close').onclick = dismiss;
@@ -1106,7 +1195,7 @@
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) dismiss();
   });
   document.addEventListener('keydown', e => {
-    if ($('stage').hidden || $('dialog').open
+    if ($('stage').hidden || $('dialog').open || $('material-guide').matches(':popover-open')
         || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.code === 'KeyH') suggest();
     if (e.code === 'KeyU') undo();

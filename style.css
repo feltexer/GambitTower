@@ -275,23 +275,33 @@ header button { pointer-events: auto }
 }
 .portrait::before { top: -7px }
 .portrait img { border-radius: 50%; width: 100%; height: 100%; object-fit: cover; border: 1px solid #e8ba6a }
-.capture-row, .capture-pieces { display: flex; align-items: center; flex-wrap: wrap; gap: .22em }
+.capture-row, .capture-pieces { display: flex; align-items: center; flex-wrap: wrap; gap: 5px }
 .capture-side { color: var(--gold); min-width: 2.85em }
 .capture-empty { color: var(--muted) }
+.capture-pieces { min-width: 0; max-width: 100%; padding: 3px 6px; border: 1px solid #d5b17b22; border-radius: 6px; background: #100e0b75; text-shadow: none }
 .capture-pieces:empty { display: none }
-.captured-piece {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  color: #ebcf9f;
-  font-size: .79em;
+.capture-pieces::after { content: ""; width: 5px; height: 5px; margin-inline: 3px 2px; border-right: 1px solid #cdb58c; border-bottom: 1px solid #cdb58c; transform: rotate(-45deg) }
+.capture-pieces:enabled:hover { border-color: #d7b98477; background: #31261c }
+.capture-pieces:disabled::after { display: none }
+.captured-piece { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: #ead7b4; font: 12px/1.2 "Segoe UI", sans-serif; font-variant-numeric: tabular-nums }
+.capture-icon { display: inline-block; flex: none; width: 22px; color: #e4cfa6; font: normal 25px/1 "Segoe UI Symbol", "DejaVu Sans", serif; text-align: center; text-shadow: 0 1px 2px #000 }
+.capture-count { color: #eee2cd; font-weight: 500 }
+.capture-new { animation: capture-arrival .38s cubic-bezier(.2,.7,.3,1) var(--capture-delay, 0s) both }
+@keyframes capture-arrival {
+  from { opacity: .65; transform: translateY(3px) scale(.95) }
+  65% { opacity: 1; transform: translateY(-1px) scale(1.08); filter: drop-shadow(0 0 5px #f1bd6780) }
+  to { opacity: 1; transform: none; filter: none }
 }
-.captured-piece .sprite { width: 1.34rem; filter: drop-shadow(0 0 1px #edc887) }
-.material-ahead { color: #ffdb91; font-weight: bold; font-variant-numeric: tabular-nums }
+.material-ahead { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 8px; border: 1px solid #c9a56d40; border-radius: 6px; background: #c5a16b12; color: #e4c58e; font: 12px/1.3 "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: none }
+.material-ahead:hover { border-color: #d7b98499; background: #c5a16b20 }
+.material-ahead[data-balance=behind] { color: #e6ad99; border-color: #d0937840; background: #a7543614 }
+.material-ahead[data-balance=level] { color: #c8bda9; border-color: #b6aa942b; background: #ffffff04 }
+.material-value { font-weight: 600 }
+.material-info-icon { width: 13px; height: 13px; color: currentColor; opacity: .8 }
+.material-symbol { display: none }
 .capture-slot { font-size: .82em }
 .capture-slot:not(:has(.capture-row:not([hidden]) :is(.captured-piece, .material-ahead:not([hidden])))) { display: none }
 .capture-slot :is(.capture-side, .capture-empty) { display: none }
-.player .capture-slot { margin-top: .22em; max-width: 13vw }
 #actions .capture-slot { max-width: calc(3 * var(--control) + 1.2em) }
 #actions { right: var(--side); flex-direction: column; gap: .63em; width: max-content }
 #actions > button { width: 100% }
@@ -798,12 +808,12 @@ dialog[open] { animation: reveal .19s ease-out }
 #history-captures .capture-row { gap: 8px; padding: 8px 10px; border: 1px solid var(--ledger-line); border-radius: 6px; background: #ffffff03 }
 #history-captures .capture-side { display: inline-flex; align-items: center; gap: 8px; min-width: 78px; color: var(--ledger-text) }
 #history-captures .capture-side::before { content: ""; width: 9px; height: 9px; flex: none; border: 1px solid #f3ead470; border-radius: 50%; background: #e6dfd0 }
-#history-captures #b-captures .capture-side::before { background: #181715 }
+#history-captures [data-color=b] .capture-side::before { background: #181715 }
 #history-captures .capture-empty { color: var(--ledger-muted); font-size: 13px }
 #history-captures .capture-pieces { gap: 5px }
 #history-captures .captured-piece { font-size: 12px; color: var(--ledger-text) }
-#history-captures .captured-piece .sprite { width: 25px }
-#history-captures .material-ahead { margin-left: auto; color: var(--ledger-accent); font-size: 13px; font-weight: 500 }
+#history-captures .capture-icon { width: 20px; font-size: 24px }
+#history-captures .material-ahead { margin-left: auto; font-size: 12px }
 #history-scroll {
   min-height: 100px;
   max-height: 36dvh;
@@ -1055,6 +1065,98 @@ dialog[open] { animation: reveal .19s ease-out }
   #actions > button { width: auto }
   .portrait { width: 42px }
   .player small, .capture-slot { display: none }
+}
+
+/* Chip's match card: identity, live state, then material and captures. */
+#player-card {
+  --player-muted: #beaf9a;
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  width: clamp(160px, calc(50vw - min(29vw, 44.5vh) - var(--side) - 16px), 380px);
+  max-width: calc(100% - var(--side) - var(--side));
+  height: auto;
+  padding: 16px;
+  border: 1px solid #c9a16c30;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 8% 0, #9d662022, transparent 70%), linear-gradient(110deg, #1d1510f5, #17120fee);
+  box-shadow: 0 10px 24px #0005, inset 0 1px #e6c18a08;
+  text-align: left;
+  text-shadow: none;
+}
+.player-identity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px }
+.player-info { min-width: 0 }
+#player-card .player-info strong { display: block; font-size: clamp(24px, 1.7vw, 32px); line-height: 1.15; color: #f5e6ca }
+#player-card .player-info small { display: block; margin-top: 3px; color: var(--player-muted); font: 12px/1.4 "Segoe UI", sans-serif }
+#player-card .portrait { width: clamp(64px, min(7.5vw, 11vh), 112px); flex: none; border-color: #977346; box-shadow: 0 0 0 3px #150f0b, 0 0 0 4px #806343, 0 4px 16px #0007 }
+#player-card[data-player-state=ready] .portrait { border-color: #edcc8f; box-shadow: 0 0 0 3px #150f0b, 0 0 0 4px #d6aa66, 0 0 20px 2px #c28b363d }
+#player-card[data-player-state=check] .portrait { border-color: #f0a08a; box-shadow: 0 0 0 3px #21110d, 0 0 0 4px #cf765e, 0 0 20px 2px #d65b4345 }
+#player-card[data-player-state=victory] .portrait, #player-card[data-player-state=complete] .portrait { border-color: #f4dda9; box-shadow: 0 0 0 3px #150f0b, 0 0 0 4px #e5bf7d, 0 0 24px 2px #e0b76745 }
+.player-state { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 8px; padding: 4px 7px; border: 1px solid #b7a58d24; border-radius: 6px; color: #c3b9ab; background: #ffffff04; font: 12px/1.35 "Segoe UI", sans-serif; overflow-wrap: anywhere }
+.player-state::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: currentColor }
+#player-card[data-player-state=ready] .player-state, #player-card[data-player-state=victory] .player-state, #player-card[data-player-state=complete] .player-state { color: #e8c78b; border-color: #d8ad6638; background: #c38d3512 }
+#player-card[data-player-state=check] .player-state, #player-card[data-player-state=defeat] .player-state { color: #efb09d; border-color: #d38c7440; background: #b75b3e14 }
+#player-card[data-player-state=opponent-check] .player-state { color: #e1c59a }
+#player-card .capture-slot { display: block; min-width: 0; max-width: 100%; margin: 0; padding-top: 10px; border-top: 1px solid #d5b17b20 }
+#player-card .capture-slot:not(:has(.capture-row:not([hidden]) :is(.captured-piece, .material-ahead:not([hidden])))) { display: none }
+#player-card .capture-row { flex-direction: column; align-items: flex-start; gap: 8px }
+#player-card .capture-pieces { max-width: 100%; gap: 5px; padding: 4px 6px }
+#player-card .material-ahead { max-width: 100% }
+#material-guide {
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  overflow: auto;
+  border: 1px solid #b596644f;
+  border-radius: 12px;
+  color: #e6e1d8;
+  background: linear-gradient(145deg, #29251f, #1b1916);
+  box-shadow: 0 12px 48px #0009;
+  font: 14px/1.55 "Segoe UI", sans-serif;
+}
+#material-guide h3 { margin: 0 20px 12px 0; color: #eee1c6; font: 22px/1.2 var(--title); overflow-wrap: anywhere }
+#material-guide p { color: #c6bdb0; margin-bottom: 18px }
+.material-guide-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 5px }
+.material-guide-close:hover { background: #ffffff0a }
+.material-guide-close svg { width: 16px; height: 16px; color: #c6bdb0 }
+.material-values { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px }
+.material-values > span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 3px; border: 1px solid #d5b17b20; border-radius: 6px; background: #d5b17b05; font-variant-numeric: tabular-nums }
+.material-values .capture-icon { width: auto; font-size: 28px }
+@media (max-width: 1399px) {
+  #player-card { padding: 12px; gap: 10px }
+  #player-card .portrait { width: 56px }
+  .player-identity { gap: 10px }
+  #player-card .player-info strong { font-size: 24px }
+  .player-state { font-size: 11px; margin-top: 6px }
+  #player-card .capture-pieces { gap: 3px; padding-inline: 4px }
+  #player-card .capture-icon { width: 18px; font-size: 22px }
+  #player-card .captured-piece { gap: 2px; font-size: 11px }
+}
+@media (max-width: 720px), (max-aspect-ratio: 11/10) {
+  #stage .turn { display: none }
+  #player-card { bottom: 8px; width: clamp(150px, calc(100vw - 190px), 290px); height: auto; padding: 8px; gap: 6px }
+  .player-identity { grid-template-columns: 40px minmax(0, 1fr); gap: 8px }
+  #player-card .portrait { width: 40px }
+  #player-card .portrait::before, #player-card .portrait::after { width: 5px; height: 5px; left: calc(50% - 3px) }
+  #player-card .portrait::before { top: -5px }
+  #player-card .portrait::after { bottom: -5px }
+  #player-card .player-info strong { display: block; font-size: 18px; line-height: 1.1 }
+  #player-card .player-info small { display: block; font-size: 10px; line-height: 1.25; margin-top: 2px }
+  #player-card .player-state { font-size: 10px; margin-top: 4px; padding: 2px 4px; gap: 4px }
+  #player-card .player-state::before { width: 4px; height: 4px }
+  #player-card .capture-slot { display: block; padding-top: 6px }
+  #player-card .capture-row { flex-direction: row; align-items: center; gap: 5px }
+  #player-card .capture-pieces { min-height: 32px; padding: 4px 5px; gap: 2px }
+  #player-card .capture-pieces::before { content: attr(data-summary); color: #e4d4b8; font: 11px/1.3 "Segoe UI", sans-serif; white-space: nowrap }
+  #player-card .capture-pieces .captured-piece { display: none }
+  #player-card .material-ahead { min-height: 32px; gap: 4px; font-size: 11px; padding: 4px 5px }
+  #player-card .material-info-icon { width: 12px; height: 12px }
+}
+@media (max-width: 390px) {
+  #player-card .player-info small { display: none }
+  #player-card .player-info strong { font-size: 17px }
+  #player-card .material-label { display: none }
+  #player-card .material-symbol { display: block; width: 13px; height: 13px; color: currentColor }
 }
 
 /* Title screen */

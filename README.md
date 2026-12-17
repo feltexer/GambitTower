@@ -31,6 +31,8 @@ Use **Tower map** above the board to see your tower progress. Close a Ragnar rem
 
 The move history opens beside the board on wide screens and below it on smaller screens. Drag its heading to move the window, or drag the lower-right grip to resize it. Focus the move or resize grip and use the arrow keys for keyboard control; hold Shift for larger steps. The browser remembers its position and size separately from game progress. Use Reset window to restore the automatic layout. The window stays within the visible screen when the browser is resized. Captures are grouped by piece for each side. The material lead is calculated from the pieces on the board, including promoted pieces.
 
+Chip's card shows whose turn it is and highlights his portrait when he is in check. Captures use grouped silhouettes and counts; a new capture briefly highlights after the piece reaches its destination, unless reduced motion is enabled. Click the captures to open or close the move history. Both views keep their capture counts visible. Click Material to see the piece values and an explanation of the balance; this is a count of the pieces remaining on the board, not a prediction of the result. Narrow screens use a compact capture total and the status in Chip's card.
+
 Game moves, completed lessons, trial completion or skip, language, and sound use the browser’s local storage under `gambit-tower-v1`. Existing saves with a retired language setting open in English. If storage is blocked, progress lasts until the page closes. Opening a copy from a different path may use a different save.
 
 ## Project files
