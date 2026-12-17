@@ -18,7 +18,7 @@
   const emptyMatch = () => ({ moves: [], resigned: false });
   const cleanStart = () => ({
     mode: 'tower', floor: 0, wins: 0, floors: rivals.map(emptyMatch),
-    free: { ...emptyMatch(), enemy: 0, level: 0 }, friend: { ...emptyMatch(), hall: 0 }, completed: [],
+    free: { ...emptyMatch(), enemy: 0, level: 0 }, friend: emptyMatch(), completed: [],
     sound: true, volume: 100, language: defaultLanguage, boardView: 'perspective', coordinates: true,
     grimmTrialSeen: false
   });
@@ -37,9 +37,8 @@
         const friend = data.friend;
         data.friend = friend && Array.isArray(friend.moves) ? {
           moves: friend.moves,
-          resigned: ['w', 'b'].includes(friend.resigned) ? friend.resigned : false,
-          hall: validIndex(friend.hall) ? friend.hall : 0
-        } : { ...emptyMatch(), hall: 0 };
+          resigned: ['w', 'b'].includes(friend.resigned) ? friend.resigned : false
+        } : emptyMatch();
         data.language = supports(data.language) ? data.language : defaultLanguage;
         data.boardView = data.boardView === 'flat' ? 'flat' : 'perspective';
         data.coordinates = data.coordinates !== false;
@@ -85,7 +84,7 @@
   // Two people share the device: both colours are played here, and no bot replies.
   const duo = () => friend() && !lesson && !trial;
   const match = () => free() ? state.free : friend() ? state.friend : state.floors[state.floor];
-  const enemy = () => free() ? state.free.enemy : friend() ? state.friend.hall : state.floor;
+  const enemy = () => free() ? state.free.enemy : state.floor;
   const rival = () => locale.rivals[enemy()];
   const taunts = () => locale.lines[level()];
   const floorName = index => t('floor', { floor: roman[index] });
@@ -105,6 +104,7 @@
   const volumeLevel = () => state.sound ? state.volume / 100 : 0;
   const audio = window.createTowerAudio(volumeLevel());
   const hall = window.createHall({ audio, translate: t });
+  const tavern = window.createTavern({ audio, translate: t, onRing: renderSpeech });
   const cover = window.createCoverMotion($('cover-motion'), document.querySelector('.home-art'));
   const guardian = window.createGuardianMotion($('guardian-motion'));
   let towerLightPending = false;
@@ -138,6 +138,7 @@
     $('close').title = t('close');
     $('hall-note-close').title = t('close');
     hall.updateLanguage();
+    tavern.updateLanguage();
     renderMaterialGuide();
     if (!$('notice').hidden && noticeMessage) $('notice').textContent = t(noticeMessage);
     renderHome();
@@ -242,7 +243,6 @@
     cover.setVisible(false);
     $('home').hidden = true;
     $('stage').hidden = false;
-    audio.setOnBoard(true);
     window.scrollTo(0, 0);
     return true;
   }
@@ -256,9 +256,9 @@
     clearTimeout(resultTimer);
     cancelSearch();
     stopTurn();
-    audio.stopCues();
-    audio.setOnBoard(false);
+    audio.setScene('menu');
     hall.show(null);
+    tavern.show(false);
     guardian.show(null);
     $('notice').hidden = true;
     renderHome();
@@ -338,7 +338,7 @@
       played = [];
       notify('invalidSave');
     }
-    $('painting').style.backgroundImage = 'url("assets/' + rivals[enemy()] + '.png")';
+    if (!friend()) $('painting').style.setProperty('--hall-painting', 'url("assets/' + rivals[enemy()] + '.png")');
     lastReply = 0;
     dismissedReply = null;
     result = outcome(game, match());
@@ -471,23 +471,53 @@
     }
   }
 
+  function renderSpeech() {
+    const learning = !!lesson;
+    const trialActive = !!trial;
+    const twoPlayers = duo();
+    const tip = !learning && !trialActive && !!hint;
+    $('rival').textContent = trialActive ? locale.rivals[0].name
+      : twoPlayers ? t(tip ? 'chip' : 'tavernKeeper') : rival().name;
+    $('strength').textContent = locale.levels[level()];
+    const quote = learning ? '' : twoPlayers ? tavern.quote() : trialActive ? trialLine() : opponentLine();
+    const showQuote = !tip && Boolean(quote) && (twoPlayers || Boolean(result) || dismissedReply !== replyPly());
+    const quoteNode = $('quote');
+    quoteNode.hidden = !showQuote;
+    if (quoteNode.textContent !== quote) quoteNode.textContent = quote;
+    $('strength').hidden = tip || trialActive || twoPlayers;
+    $('speech-close').hidden = (!twoPlayers && Boolean(result)) || !showQuote;
+    const advice = $('advice');
+    const adviceLine = tip ? explainHint(hint.move) : '';
+    advice.hidden = !tip;
+    if (advice.textContent !== adviceLine) advice.textContent = adviceLine;
+    const showTrialFeedback = Boolean(trial?.feedback);
+    $('trial-feedback').hidden = !showTrialFeedback;
+    if (showTrialFeedback) {
+      $('trial-feedback').textContent = t(trial.feedback);
+      $('trial-feedback').classList.toggle('error', trial.error);
+    }
+    $('speech').hidden = learning || (!tip && !showQuote && !showTrialFeedback);
+  }
+
   function render(animate) {
     const learning = !!lesson;
     const trialActive = !!trial;
     const practicing = learning || trialActive;
-    const guardianKey = learning ? null : trialActive ? rivals[0] : rivals[enemy()];
     const solved = lesson?.solved || trialSolved();
     const twoPlayers = duo();
-    // The colour that may move now, and the colour shown at the bottom of the board.
+    const guardianKey = learning || twoPlayers ? null : trialActive ? rivals[0] : rivals[enemy()];
     const player = twoPlayers ? game.turn() : 'w';
     const bottom = twoPlayers ? board.orientation() : 'w';
-    const ragnarThinking = guardianKey === 'wolf' && !twoPlayers && !result && game.turn() === 'b' && Boolean(pending);
-    hall.show(guardianKey);
-    guardian.show(guardianKey);
-    guardian.setThinking(ragnarThinking);
+    const ragnarThinking = guardianKey === 'wolf' && !result && game.turn() === 'b' && Boolean(pending);
     const stage = $('stage');
     stage.classList.toggle('learning', learning);
     stage.classList.toggle('ragnar-thinking', ragnarThinking);
+    stage.classList.toggle('friend-match', twoPlayers);
+    hall.show(guardianKey);
+    tavern.show(twoPlayers);
+    guardian.show(guardianKey);
+    guardian.setThinking(ragnarThinking);
+    audio.setScene(twoPlayers ? 'tavern' : guardianKey ?? 'lesson');
     $('exercise').hidden = !learning;
     if (learning) {
       const taskCount = lessons[lesson.index].puzzles.length;
@@ -500,30 +530,9 @@
       $('mastery').max = lessons[lesson.index].puzzles.length;
       $('mastery').value = lesson.step + Number(lesson.solved);
     }
-    const tip = !practicing && !!hint;
-    $('floor').textContent = trialActive ? t('grimmTrial') : free() ? t('freeMatch') : friend() ? t('friendMatch')
+    $('floor').textContent = trialActive ? t('grimmTrial') : free() ? t('freeMatch') : twoPlayers ? t('tavernName')
       : t('floorOf', { floor: roman[state.floor], total: roman.at(-1) });
-    // In a friend game the guardian only watches, so Chip gives the advice.
-    $('rival').textContent = trialActive ? locale.rivals[0].name : twoPlayers ? t('chip') : rival().name;
-    $('strength').textContent = locale.levels[level()];
-    const quote = learning || twoPlayers ? '' : trialActive ? trialLine() : opponentLine();
-    const showQuote = !tip && Boolean(quote) && (Boolean(result) || dismissedReply !== replyPly());
-    const quoteNode = $('quote');
-    quoteNode.hidden = !showQuote;
-    if (quoteNode.textContent !== quote) quoteNode.textContent = quote;
-    $('strength').hidden = tip || trialActive || twoPlayers;
-    $('speech-close').hidden = Boolean(result) || !showQuote;
-    const advice = $('advice');
-    const adviceLine = tip ? explainHint(hint.move) : '';
-    advice.hidden = !tip;
-    if (advice.textContent !== adviceLine) advice.textContent = adviceLine;
-    const showTrialFeedback = Boolean(trial?.feedback);
-    $('trial-feedback').hidden = !showTrialFeedback;
-    if (showTrialFeedback) {
-      $('trial-feedback').textContent = t(trial.feedback);
-      $('trial-feedback').classList.toggle('error', trial.error);
-    }
-    $('speech').hidden = learning || (!tip && !showQuote && !showTrialFeedback);
+    renderSpeech();
     $('match-menu').hidden = practicing || !!result;
     $('tools').hidden = practicing;
     $('return').hidden = !learning;
@@ -542,7 +551,6 @@
     const line = status(ragnarThinking);
     if (statusNode.textContent !== line) statusNode.textContent = line;
     statusNode.classList.toggle('alert', game.isCheck() && !result && !lesson?.solved);
-    stage.classList.toggle('friend-match', twoPlayers);
     $('board').setAttribute('aria-label', t(bottom === 'w' ? 'board' : 'boardBlack'));
     renderPlayerState(twoPlayers, bottom);
     renderHistory();
@@ -553,7 +561,7 @@
     renderCaptures(animate, contact, bottom);
     guardian.setDefeated(Boolean(result?.win), animate ? contact : 0);
     if (animate) {
-      if (guardianKey && !twoPlayers) reactToMove(animate, contact, guardianKey);
+      if (guardianKey) reactToMove(animate, contact, guardianKey);
       const file = 'abcdefgh'.indexOf(animate.to[0]);
       const pan = (file - 3.5) * .075;
       audio.play(animate.captured ? 'capture' : 'move', {
@@ -726,7 +734,7 @@
     game = new Chess(grimmTrial.fen);
     played = [];
     dismissedReply = null;
-    $('painting').style.backgroundImage = 'url("assets/' + rivals[0] + '.png")';
+    $('painting').style.setProperty('--hall-painting', 'url("assets/' + rivals[0] + '.png")');
     render();
     focusBoard();
   }
@@ -989,23 +997,10 @@
   }
 
   function showFriend() {
-    let hall = state.friend.hall;
-    modal(t('vsFriend'), '<p>' + t('friendIntro') + '</p>' +
-      '<div class="eyebrow">' + t('hallChoice') + '</div><div class="picks" id="halls"></div>', 'duel');
-    function refresh() {
-      Array.from($('halls').children).forEach((item, i) => item.setAttribute('aria-pressed', String(i === hall)));
-    }
-    locale.rivals.forEach((room, i) => {
-      const option = action(room.hall, () => { hall = i; refresh(); }, 'choice');
-      const art = document.createElement('i');
-      art.style.backgroundImage = 'url("assets/' + rivals[i] + '.png")';
-      option.prepend(art);
-      $('halls').append(option);
-    });
-    refresh();
+    modal(t('tavernName'), '<div class="tavern-preview" aria-hidden="true"></div><p>' + t('friendIntro') + '</p>');
     function start() {
       state.mode = 'friend';
-      state.friend = { ...emptyMatch(), hall };
+      state.friend = emptyMatch();
       loadMatch();
     }
     const { turn, ended } = friendMatchSummary();
@@ -1019,7 +1014,6 @@
     if (ongoing) {
       action(t('resume') + ' · ' + t(turn === 'w' ? 'whiteToMove' : 'blackToMove'), () => {
         state.mode = 'friend';
-        state.friend.hall = hall;
         loadMatch();
       }, 'link');
     }
@@ -1042,7 +1036,6 @@
     }, next || summit ? 'link' : 'metal lit');
     action(t('viewBoard'), dismiss, 'link');
     if (free()) action(t('chooseOpponent'), showDuel, 'link');
-    if (friend()) action(t('changeHall'), showFriend, 'link');
   }
 
   // Chip plays against a guardian. In a friend game the card shows the colour at the bottom of the board.
@@ -1290,8 +1283,9 @@
   };
   $('match-menu').onclick = showMatchMenu;
   $('speech-close').onclick = () => {
-    dismissedReply = replyPly();
-    render();
+    if (duo()) tavern.dismissQuote();
+    else dismissedReply = replyPly();
+    renderSpeech();
     focusBoard();
   };
   $('home-button').onclick = showHome;

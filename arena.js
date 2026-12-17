@@ -112,7 +112,6 @@ window.createHall = function createHall({ audio, translate }) {
     }
     guardian = next;
     root.hidden = !next;
-    audio.setHall(next === 'wolf');
     if (next) motion.show(next);
   }
 
@@ -121,4 +120,60 @@ window.createHall = function createHall({ audio, translate }) {
   }
 
   return { show, updateLanguage, dismissNote, gust: motion.gust };
+};
+
+window.createTavern = function createTavern({ audio, translate, onRing }) {
+  const root = document.getElementById('tavern-scene');
+  const feedback = document.getElementById('tavern-feedback');
+  const replies = ['tavernBellReply', 'tavernBellStory', 'tavernBellToast'];
+  const timers = new Map();
+  let reply = 0;
+  let line;
+
+  function bind(prop, cue, lifetime, react) {
+    const button = document.getElementById('tavern-' + prop);
+    button.addEventListener('click', () => {
+      if (root.hidden || timers.has(prop)) return;
+      root.setAttribute('data-' + prop, '');
+      timers.set(prop, setTimeout(() => {
+        root.removeAttribute('data-' + prop);
+        timers.delete(prop);
+        if (prop === 'mug') updateLanguage();
+      }, lifetime));
+      audio.play(cue);
+      react();
+    });
+  }
+
+  bind('mug', 'tavernMug', 1400, updateLanguage);
+  bind('bell', 'tavernBell', 1160, () => {
+    line = replies[reply];
+    reply = (reply + 1) % replies.length;
+    onRing();
+  });
+
+  function updateLanguage() {
+    feedback.textContent = root.hasAttribute('data-mug') ? translate('tavernMugSwirl') : '';
+  }
+
+  function show(visible) {
+    if (root.hidden === !visible) return;
+    root.hidden = !visible;
+    line = visible ? 'tavernWelcome' : null;
+    if (visible) return;
+    reply = 0;
+    for (const [prop, timer] of timers) {
+      clearTimeout(timer);
+      root.removeAttribute('data-' + prop);
+    }
+    timers.clear();
+    updateLanguage();
+  }
+
+  return {
+    show,
+    updateLanguage,
+    quote: () => line ? translate(line) : '',
+    dismissQuote() { line = null; }
+  };
 };

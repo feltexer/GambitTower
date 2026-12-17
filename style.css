@@ -74,7 +74,7 @@ h1, h2, strong { font-family: var(--title); font-weight: normal }
   --table-scale: 238%;
   --table-fade: 54%;
   z-index: 0;
-  background: url(assets/raven.png) center var(--hall-panorama-top, 0px) / 100% var(--painting-height) no-repeat;
+  background: var(--hall-painting, url(assets/raven.png)) center var(--hall-panorama-top, 0px) / 100% var(--painting-height) no-repeat;
 }
 .painting-table {
   position: absolute;
@@ -730,15 +730,14 @@ dialog[open] { animation: reveal .19s ease-out }
 .finale #modal { min-height: 23rem; display: flex; flex-direction: column; justify-content: center }
 .duel { width: 33rem }
 .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: .42rem }
-#enemies button, #halls button { font-size: .91em; padding: 3px 3px .43rem }
-#enemies i, #halls i {
+#enemies button { font-size: .91em; padding: 3px 3px .43rem }
+#enemies i {
   display: block;
   aspect-ratio: 1.28;
   background-position: center 13%;
   background-size: 390% auto;
   margin-bottom: .45em;
 }
-#halls i { background-position: center 40%; background-size: cover }
 #sample { margin: 1em auto 0; min-height: 2.6em }
 #modal #sample { margin-bottom: 0 }
 #promotions { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35em }
@@ -1006,7 +1005,7 @@ dialog[open] { animation: reveal .19s ease-out }
   .map .close { background: #100b08db }
   .picks { gap: .25em }
   .choice { padding: .55em .25em }
-  #enemies button, #levels button, #halls button { font-size: .88em }
+  #enemies button, #levels button { font-size: .88em }
   #promotions .choice { font-size: .8em }
 }
 @media (max-width: 390px) {

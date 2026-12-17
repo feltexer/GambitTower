@@ -204,3 +204,141 @@
   .dimmed .candle-smoke { display: none }
   [data-echo] .skull-eye { opacity: .65 }
 }
+
+/* The tavern painting, its hit areas and the effects share one panorama. */
+#tavern-scene { position: absolute; inset: 0; pointer-events: none }
+#stage.friend-match { --painting-height: 73% }
+#stage.friend-match #painting { background-image: url(assets/tavern.png) }
+.friend-match #dust { display: none }
+.friend-match #surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 2% 23%, #ffbf713b, transparent 56%);
+}
+#tavern-scene .hall-prop { cursor: pointer; min-width: 44px; min-height: 44px }
+#tavern-mug { --prop-x: 23.1%; --prop-y: 51.6%; --prop-width: 12.3%; --prop-height: 20.3% }
+#tavern-bell { --prop-x: 77.1%; --prop-y: 50.6%; --prop-width: 12.5%; --prop-height: 23% }
+#tavern-scene button span {
+  position: absolute;
+  top: calc(100% + .25em);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #aa7645;
+  border-radius: 2px;
+  padding: .18em .55em;
+  background: #24140ef2;
+  box-shadow: 0 2px 6px #000a;
+  color: #ffe2aa;
+  font-size: .79rem;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity .16s ease;
+  pointer-events: none;
+}
+#tavern-scene button:focus-visible span { opacity: 1 }
+@media (hover: hover) {
+  #tavern-scene button:hover span { opacity: 1 }
+}
+
+.hearth-glow, .cider-fx, .bell-fx { position: absolute; transform: translate(-50%, -50%) }
+.hearth-glow {
+  left: 12.1%;
+  top: 37.3%;
+  width: 15%;
+  height: 32%;
+  background: radial-gradient(ellipse, #ffae4161, transparent 68%);
+  mix-blend-mode: screen;
+  animation: hearth-light 4s ease-in-out infinite alternate;
+}
+@keyframes hearth-light {
+  0%, 74% { opacity: .2 }
+  33%, 100% { opacity: .53 }
+  49% { opacity: .35 }
+}
+.cider-fx { left: 24.7%; top: 43.8%; width: 7%; height: 2.45% }
+.cider-fx::before, .cider-fx i, .bell-fx i {
+  position: absolute;
+  opacity: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.cider-fx::before {
+  content: "";
+  inset: 9% 5%;
+  border: 1px solid #ffdb90bf;
+  box-shadow: 0 0 .45rem #ffae4859;
+}
+.cider-fx i {
+  left: 27%;
+  bottom: 45%;
+  width: 25%;
+  height: 170%;
+  background: radial-gradient(ellipse, #f8e6c6bd 12%, #f8e6c642 45%, transparent 70%);
+  filter: blur(1px);
+}
+.cider-fx i:nth-child(2) { left: 44%; --drift: -25%; --delay: .12s }
+.cider-fx i:nth-child(3) { left: 57%; --drift: 45%; --delay: .25s }
+[data-mug] .cider-fx::before { animation: cider-ripple .64s ease-out }
+[data-mug] .cider-fx i { animation: cider-steam 1.1s var(--delay, 0s) ease-out }
+@keyframes cider-ripple {
+  0% { opacity: 0; transform: scale(.2, .4) }
+  18% { opacity: 1 }
+  100% { opacity: 0; transform: scale(1, .95) }
+}
+@keyframes cider-steam {
+  0% { opacity: 0; transform: scale(.55) }
+  24% { opacity: .82 }
+  100% { opacity: 0; transform: translate(var(--drift, -70%), -260%) scale(1.7, 2.2) rotate(24deg) }
+}
+.bell-fx { left: 77%; top: 48.7%; width: 10%; height: 11% }
+.bell-fx i {
+  inset: 6% 3%;
+  border: 1px solid transparent;
+  border-inline-color: #ffe1a3ca;
+  filter: drop-shadow(0 0 3px #ffd77d);
+}
+.bell-fx i + i { inset: -2% -2%; --delay: .14s }
+[data-bell] .bell-fx i { animation: bell-ring .96s var(--delay, 0s) ease-out }
+@keyframes bell-ring {
+  0% { opacity: 0; transform: scale(.78) }
+  15% { opacity: .94 }
+  100% { opacity: 0; transform: scale(1.49, 1.32) }
+}
+
+.tavern-preview {
+  height: clamp(5.5rem, 24vw, 9.5rem);
+  margin-bottom: .85em;
+  border: 1px solid #975e39;
+  background: linear-gradient(0deg, #1d100e75, transparent 45%), url(assets/tavern.png) center 22% / cover;
+  box-shadow: inset 0 0 13px #140b0787;
+}
+@media (min-aspect-ratio: 7/5) and (min-width: 641px) {
+  .friend-match #speech { top: max(86px, 19%) }
+  .friend-match #board.flat { --flat-height: 49% }
+}
+@media (max-aspect-ratio: 7/5), (max-width: 640px) {
+  #stage.friend-match {
+    --room-width: 106%;
+    --painting-height: clamp(210px, 67vw, 52%);
+    --hall-panorama-top: clamp(50px, 7vh, 85px);
+  }
+  #stage.friend-match #painting {
+    --table-top: calc(var(--hall-panorama-top) + var(--painting-height) * .63);
+    --table-scale: 232%;
+    --table-fade: 37%;
+  }
+}
+@media (max-aspect-ratio: 11/10), (max-width: 720px) and (min-height: 550px), (max-width: 640px) and (max-height: 549px) {
+  .friend-match #speech {
+    top: calc(var(--hall-panorama-top) + var(--painting-height) * .77);
+    width: min(91%, 480px);
+    background: linear-gradient(115deg, #241713f5, #1d110def);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hearth-glow { opacity: .25 }
+  [data-mug] .cider-fx::before, [data-bell] .bell-fx i:first-child { opacity: .65 }
+}
