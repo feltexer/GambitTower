@@ -19,8 +19,9 @@ window.createHallMotion = function createHallMotion(canvas) {
   const stage = canvas.closest('main');
   const radius = Math.PI * 2;
   const lightFade = .24;
-  const bookLanding = .36;
-  const bookDustDuration = .72;
+  const bookLanding = .38;
+  const bookSettle = .14;
+  const bookDustDuration = .98;
   let image, patches, frame;
   let lastFrame = -Infinity;
   let lit = true, flameFrom = 1, flameChanged = -Infinity, gustAt = Infinity;
@@ -172,50 +173,82 @@ window.createHallMotion = function createHallMotion(canvas) {
     }
   }
 
-  // The cutout follows the upper binding in the painting, including the clipped left edge.
-  const bookOutline = new Path2D('M0 386Q24 384 52 389L181 392Q203 391 209 404Q216 421 210 439Q207 451 199 455L67 469Q29 473 0 468Z');
+  // The lower edge follows the seam above the second book in all three paintings.
+  const bookOutline = new Path2D(
+    'M0 386Q23 384 48 386L119 389Q150 388 174 392L196 393' +
+    'Q208 394 210 414Q213 438 205 450Q179 450 158 454' +
+    'L104 462Q78 465 49 466Q24 466 0 463Z'
+  );
+
+  function drawBookJump(lift, shade) {
+    // The part left behind by the jump is a shadowed gap above the stationary lower book.
+    ctx.save();
+    ctx.clip(bookOutline);
+    ctx.fillStyle = linear(0, 422, 210, 448, [[0, '#1b1411'], [.48, '#242326'], [.85, '#242c33'], [1, '#2c3740']]);
+    ctx.fillRect(0, 384, 215, 85);
+    // Reuse a patch of masonry from the rear wall for texture in the gap.
+    ctx.globalAlpha = .52;
+    ctx.filter = 'brightness(.70)';
+    ctx.drawImage(image, 1605, 270, 74, 54, 0, 409, 215, 61);
+    ctx.globalAlpha = 1;
+    ctx.filter = 'none';
+    ctx.fillStyle = linear(92, 430, 98, 470, [[0, '#16100e00'], [1, '#130d0ac9']]);
+    ctx.fillRect(0, 384, 215, 85);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(0, -lift);
+    ctx.clip(bookOutline);
+    ctx.filter = shade;
+    ctx.drawImage(image, 0, 384, 214, 84, 0, 384, 214, 84);
+    ctx.restore();
+  }
+
+  function drawBookDust(age) {
+    if (age <= 0 || age > bookDustDuration) return;
+    const fade = 1 - age / bookDustDuration;
+
+    ctx.save();
+    for (let i = 0; i < 7; i++) {
+      const t = age - i % 3 * .04;
+      if (t <= 0) continue;
+      const x = 20 + i * 27 + (i - 2) * 7 * t;
+      const y = 461 - i * 2.2 - (19 + (i % 3) * 8) * t;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, .52);
+      ctx.globalAlpha = Math.min(1, t * 9) * fade ** 1.4 * .42;
+      glow(0, 0, 15 + t * 36 + (i % 3) * 6, '#cab494', '#cab49400');
+      ctx.restore();
+    }
+
+    for (let i = 0; i < 42; i++) {
+      const t = age - (i % 6) * .026;
+      if (t <= 0) continue;
+      const alongSpine = (i * 53 % 193) / 193;
+      const velocity = i * 17 % 77 - 30;
+      const x = 6 + alongSpine * 202 + velocity * t;
+      const y = 464 - 15 * alongSpine - (18 + i * 11 % 61) * t + 59 * t * t;
+      ctx.globalAlpha = Math.min(1, t * 22) * fade * (.56 + (i % 4) * .12);
+      ctx.fillStyle = i % 3 === 0 ? '#ead3ad' : '#c1ad8c';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 1 + (i % 5) * .43, .75 + (i % 4) * .31, velocity * .026, 0, radius);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 
   function drawBook(time, shade) {
     const age = time - bookStarted;
     if (reduced.matches || age < 0 || age > bookLanding + bookDustDuration) return;
-    if (age < bookLanding) {
-      const phase = age / bookLanding;
-      const lift = 12 * Math.sin(Math.PI * phase) ** 1.35;
-      if (lift < .25) return;
-      ctx.save();
-      ctx.clip(bookOutline);
-      ctx.filter = shade;
-      // The narrow opening shows the leather of the book underneath in the contact shadow.
-      ctx.drawImage(image, 0, 467, 214, 15, 0, 441, 214, 34);
-      ctx.filter = 'none';
-      ctx.fillStyle = '#170f179e';
-      ctx.fillRect(0, 386, 215, 88);
-      ctx.restore();
-      ctx.save();
-      ctx.translate(0, -lift);
-      ctx.clip(bookOutline);
-      ctx.filter = shade;
-      ctx.drawImage(image, 0, 383, 216, 92, 0, 383, 216, 92);
-      ctx.restore();
-      return;
+    const rebound = age >= bookLanding;
+    const progress = rebound ? (age - bookLanding) / bookSettle : age / bookLanding;
+    if (progress < 1) {
+      const height = rebound ? 4 : 28;
+      const lift = height * 4 * progress * (1 - progress);
+      if (lift > .25) drawBookJump(lift, shade);
     }
-
-    const dustAge = age - bookLanding;
-    ctx.save();
-    for (let i = 0; i < 22; i++) {
-      const t = dustAge - (i % 5) * .023;
-      if (t <= 0) continue;
-      const alongSpine = (i * 53 % 193) / 193;
-      const drift = (i * 17 % 31 - 15) * 2;
-      const x = 14 + alongSpine * 191 + drift * t;
-      const y = 469 - 14 * alongSpine - (10 + i % 4 * 3) * t + 59 * t * t;
-      ctx.globalAlpha = Math.min(1, t * 32) * (1 - dustAge / bookDustDuration) * (.44 + (i % 3) * .12);
-      ctx.fillStyle = i % 3 === 0 ? '#e5c28f' : '#b5a48a';
-      ctx.beginPath();
-      ctx.ellipse(x, y, .75 + (i % 4) * .36, .55 + (i % 3) * .23, drift * .03, 0, radius);
-      ctx.fill();
-    }
-    ctx.restore();
+    drawBookDust(age - bookLanding);
   }
 
   const jawOutline = new Path2D('M1530 494Q1538 499 1551 501L1568 502 1583 499 1595 491 1607 483 1614 485 1613 498Q1605 517 1580 524L1554 525Q1531 523 1529 511Z');
