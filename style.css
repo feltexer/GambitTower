@@ -180,9 +180,9 @@ header button { pointer-events: auto }
   box-shadow: inset 0 0 0 2px #260b06, inset 0 0 0 3px #e6ad5966, inset 0 0 16px #2b0608, 0 3px 10px #000c;
 }
 .metal.lit svg { color: #ffda84; filter: drop-shadow(0 0 5px #ff8200a3) }
-.metal:disabled { filter: saturate(.38) brightness(.66) }
-.metal:hover:enabled { color: #fff3cc; filter: brightness(1.32); border-color: #f5cb83 }
-.metal:active:enabled { transform: translateY(1px) }
+.metal:is(:disabled, [aria-disabled="true"]) { filter: saturate(.38) brightness(.66) }
+.metal:hover:enabled:not([aria-disabled="true"]) { color: #fff3cc; filter: brightness(1.32); border-color: #f5cb83 }
+.metal:active:enabled:not([aria-disabled="true"]) { transform: translateY(1px) }
 #speech {
   position: absolute;
   left: 63.5%;
@@ -337,7 +337,15 @@ header button { pointer-events: auto }
   aspect-ratio: 1;
 }
 .learning #board { --flat-height: 53% }
-#surface, #figures { position: absolute; inset: 0 }
+#surface, #figures, #hint-arrow { position: absolute; inset: 0 }
+#hint-arrow {
+  width: 100%;
+  height: 100%;
+  z-index: 13;
+  pointer-events: none;
+  animation: show-hint-arrow .2s ease-out;
+}
+@keyframes show-hint-arrow { from { opacity: 0 } }
 #surface {
   transform-origin: 0 0;
   background:
@@ -399,6 +407,10 @@ header button { pointer-events: auto }
   border-radius: 0;
   background: #586f5540;
   box-shadow: inset 0 0 0 2px #ebf4cc, inset 0 0 0 4px #55684c;
+}
+.tile.hint-target::after {
+  background: #d5963040;
+  box-shadow: inset 0 0 0 2px #ffdc8c, inset 0 0 0 4px #97622f;
 }
 .tile:focus-visible { z-index: 3; outline: 3px solid #ffffbd; outline-offset: -3px }
 @media (hover: hover) {

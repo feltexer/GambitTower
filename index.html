@@ -149,6 +149,7 @@
     <div id="board" aria-label="Chessboard, White at the bottom" data-label="board" role="group">
       <div id="surface"><div id="tiles"></div></div>
       <div id="figures" aria-hidden="true"></div>
+      <canvas id="hint-arrow" aria-hidden="true" hidden></canvas>
     </div>
 
     <aside class="player">
@@ -156,7 +157,7 @@
       <div><strong data-text="chip">Chip</strong><small data-text="youWhite">You · White</small><div id="captures"></div></div>
     </aside>
     <div id="actions">
-      <button class="metal lit" id="hint" title="Hint (H)"><svg><use href="#i-hint"/></svg><span data-text="hint">Hint</span></button>
+      <button class="metal lit" id="hint" title="Hint (H)"><svg><use href="#i-hint"/></svg><span id="hint-label" data-text="hint">Hint</span></button>
       <div id="tools">
         <button class="metal square" id="undo" data-label="undo" aria-label="Undo move" title="Undo move (U)"><svg><use href="#i-undo"/></svg></button>
         <button class="metal square" id="log" data-label="log" aria-label="Move history" title="Move history"><svg><use href="#i-log"/></svg></button>

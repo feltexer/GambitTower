@@ -20,7 +20,7 @@ Select a piece and its destination or drag the piece. Dots mark open destination
 
 | Control | Action |
 | --- | --- |
-| Lantern or H | Ask for a hint |
+| Lantern or H | Ask for advice, then press again to show the move in a match or Grimm’s Trial. In a lesson, reveal the move immediately. |
 | Back arrow or U | Undo your last move and the bot’s reply |
 | Scroll | Open the game history and notation legend |
 | Flag | Open the resignation confirmation |
@@ -32,7 +32,7 @@ Game moves, completed lessons, trial completion or skip, language, and sound use
 ## Project files
 
 - `index.html` and `style.css` lay out the scenes and menus.
-- `board.js` projects the board, draws its grain, and animates the pieces.
+- `board.js` projects the board, draws the hint arrow and grain, and animates the pieces.
 - `arena.js` and `arena.css` connect the Moonlit Hall’s props to input and sound. `prop-motion.js` draws the flickering flame, cover and jaw over the original painting.
 - `scene-motion.js` animates the cover and guardian portraits from the original paintings. Grimm reacts to his first check, Ragnar leans toward the board while he thinks and reacts when you capture his queen, and the Bone King’s eyes fade when you checkmate him. The browser’s reduced-motion preference uses still poses.
 - `content.js` holds positions and solutions for the lessons and Grimm’s Trial. Mate puzzles accept any mate.

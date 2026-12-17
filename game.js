@@ -217,10 +217,10 @@
     $('home-campaign').focus({ preventScroll: true });
   }
 
-  function clearSelection() {
+  function clearSelection({ keepHint = false } = {}) {
     selected = null;
     options = [];
-    hint = null;
+    if (!keepHint) hint = null;
   }
 
   function cancelSearch() {
@@ -325,14 +325,17 @@
     if (ragnarThinking) return t(game.isCheck() ? 'ragnarInCheck' : 'ragnarThinking');
     if (game.turn() === 'b') return t(trial ? 'trialWaiting' : game.isCheck() ? 'theirCheck' : 'theirTurn');
     if (thinkingHint) return t('searching');
-    if (hint) return locale.names[hint.piece] + '  ' + hint.from + ' → ' + hint.to;
+    if (hint?.revealed) {
+      const { from, to, piece, promotion } = hint.move;
+      return locale.names[piece] + '  ' + from + ' → ' + to + (promotion ? ' · ' + locale.names[promotion] : '');
+    }
     return t(game.isCheck() ? 'yourCheck' : 'yourTurn');
   }
 
   function explainHint(move) {
     if (move.san.endsWith('#')) return t('hintMate');
     if (move.promotion) return t('hintPromotion', { piece: locale.names[move.promotion] });
-    if (move.isCastle()) return t('hintCastle');
+    if (move.isKingsideCastle() || move.isQueensideCastle()) return t('hintCastle');
     if (game.isCheck()) return t(move.captured ? 'hintAnswerCapture' : 'hintEscape');
     if (move.san.endsWith('+')) return t('hintCheck');
     if (move.captured) return t('hintCapture', { piece: locale.names[move.captured] });
@@ -384,14 +387,16 @@
     const tip = !practicing && !!hint;
     $('floor').textContent = trialActive ? t('grimmTrial') : free() ? t('freeMatch')
       : t('floorOf', { floor: roman[state.floor], total: roman.at(-1) });
-    $('rival').textContent = trialActive ? locale.rivals[0].name : tip ? t('hint') : rival().name;
+    $('rival').textContent = trialActive ? locale.rivals[0].name : rival().name;
     $('strength').textContent = locale.levels[level()];
     const quote = learning ? '' : trialActive ? trialLine() : opponentLine();
     if ($('quote').textContent !== quote) $('quote').textContent = quote;
     $('strength').hidden = tip || trialActive;
     $('quote').hidden = tip;
-    $('advice').hidden = !tip;
-    if (tip) $('advice').textContent = explainHint(hint);
+    const advice = $('advice');
+    const adviceLine = tip ? explainHint(hint.move) : '';
+    advice.hidden = !tip;
+    if (advice.textContent !== adviceLine) advice.textContent = adviceLine;
     $('trial-feedback').hidden = !trial?.feedback;
     if (trial?.feedback) {
       $('trial-feedback').textContent = t(trial.feedback);
@@ -401,8 +406,13 @@
     $('tools').hidden = practicing;
     $('return').hidden = !learning;
     $('skip-trial').hidden = !trialActive || solved;
-    $('hint').hidden = !!result || solved;
-    $('hint').disabled = thinkingHint || game.turn() !== 'w';
+    const hintButton = $('hint');
+    const hintLabel = t((!practicing && hint) || trial?.hintUsed ? 'revealHint' : 'hint');
+    if ($('hint-label').textContent !== hintLabel) $('hint-label').textContent = hintLabel;
+    hintButton.title = hintLabel + ' (H)';
+    hintButton.hidden = !!result || solved;
+    hintButton.disabled = game.turn() !== 'w';
+    hintButton.setAttribute('aria-disabled', String(hintButton.disabled || thinkingHint));
     $('undo').disabled = !played.length || !!result;
     $('resign').disabled = !!result;
     $('advance').hidden = !solved && !result;
@@ -420,8 +430,10 @@
         $('captures').append(image);
       }
     }
-    const contact = board.render(game, { selected, options, last: played.at(-1), hint, animate, names: locale.names, t,
-      target: lesson && !lesson.solved && lesson.index === 0 ? puzzle()[1].slice(2, 4) : null });
+    const contact = board.render(game, {
+      selected, options, last: played.at(-1), hint: hint?.revealed ? hint.move : null, animate, names: locale.names, t,
+      target: lesson && !lesson.solved && lesson.index === 0 ? puzzle()[1].slice(2, 4) : null
+    });
     guardian.setDefeated(Boolean(result?.win), animate ? contact : 0);
     if (animate) {
       if (guardianKey) reactToMove(animate, contact, guardianKey);
@@ -470,14 +482,15 @@
   function select(sq, from) {
     if (result || lesson?.solved || trialSolved() || game.turn() !== 'w' || $('dialog').open) return;
     cancelSearch();
+    const practicing = !!(lesson || trial);
     if (from && game.get(from)?.color === 'w') {
-      clearSelection();
+      if (practicing) hint = null;
       choose(from);
     }
     if (game.get(sq)?.color === 'w') {
-      if (selected === sq) clearSelection();
+      if (selected === sq) clearSelection({ keepHint: !practicing });
       else {
-        if (hint?.from !== sq) hint = null;
+        if (practicing && hint?.move.from !== sq) hint = null;
         choose(sq);
         if (!options.length) {
           const message = game.isCheck() ? 'defendKing' : 'noMoves';
@@ -538,7 +551,7 @@
     pending = null;
     thinkingHint = false;
     if (!move) return render();
-    if (forHint) showHint(move);
+    if (forHint) showHint(move, false);
     else play(move);
   }
   function startOpponent() {
@@ -546,9 +559,14 @@
     if (trial) replyInTrial();
     else search(false);
   }
-  function showHint(move) {
-    choose(move.from);
-    hint = options.find(m => m.to === move.to && m.promotion === move.promotion);
+  function showHint(move, revealed = true) {
+    const legal = game.moves({ square: move.from, verbose: true });
+    const candidate = legal.find(m => m.to === move.to && m.promotion === move.promotion);
+    hint = candidate ? { move: candidate, revealed } : null;
+    if (candidate && revealed) {
+      selected = candidate.from;
+      options = legal;
+    }
     if (lesson) lesson.feedback = hint ? 'hint' : null;
     render();
   }
@@ -565,6 +583,8 @@
     } else if (lesson) {
       const code = puzzle()[1];
       showHint({ from: code.slice(0, 2), to: code.slice(2, 4), promotion: code[4] });
+    } else if (hint) {
+      showHint(hint.move);
     } else {
       clearSelection();
       search(true);
@@ -871,8 +891,9 @@
     let message = '';
     if (lesson.solved) {
       message = t('correct') + ' ' + lessonText(lesson.index).puzzles[lesson.step][1];
-    } else if (hintNote && hint) {
-      message = hint.from + ' → ' + hint.to + (hint.promotion ? ' · ' + locale.names[hint.promotion] : '');
+    } else if (hintNote && hint?.revealed) {
+      const { from, to, promotion } = hint.move;
+      message = from + ' → ' + to + (promotion ? ' · ' + locale.names[promotion] : '');
     } else if (key && !hintNote) {
       message = t(key);
     }
