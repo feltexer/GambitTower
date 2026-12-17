@@ -10,7 +10,6 @@ window.createBoard = function createBoard(onSquare) {
   const arrowInk = hintArrow.getContext('2d');
   const cells = new Map();
   const figures = new Map();
-  const files = 'abcdefgh';
   const squares = window.ChessLib.SQUARES;
   let focus = 'e2';
   let drag = null;
@@ -47,19 +46,20 @@ window.createBoard = function createBoard(onSquare) {
     box.style.setProperty('--board-grain', 'url("' + grain.toDataURL() + '")');
   }
 
-  function label(text, side, index) {
-    const span = document.createElement('span');
-    span.textContent = text;
-    span.className = 'coordinate ' + side;
-    span.style.setProperty('--pos', (index + 0.5) * 12.5 + '%');
-    span.ariaHidden = 'true';
-    grid.append(span);
+  function addCoordinates(side, values) {
+    const rail = document.createElement('div');
+    rail.className = 'coordinate-rail ' + side;
+    rail.setAttribute('aria-hidden', 'true');
+    for (const value of values) {
+      const label = document.createElement('span');
+      label.textContent = value;
+      rail.append(label);
+    }
+    plane.append(rail);
   }
 
-  for (let i = 0; i < 8; i++) {
-    label(files[i], 'south', i);
-    label(8 - i, 'west', i);
-  }
+  addCoordinates('coordinate-files', 'abcdefgh');
+  addCoordinates('coordinate-ranks', '87654321');
   for (const corner of ['nw', 'ne', 'sw', 'se']) {
     const ornament = document.createElement('i');
     ornament.className = 'corner ' + corner;
