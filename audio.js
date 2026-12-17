@@ -10,7 +10,9 @@ window.createTowerAudio = function createTowerAudio(enabled) {
   const pieceWeight = { p: 0, n: .36, b: .44, r: .64, q: .86, k: 1 };
 
   let context, master, room, ambience, ambienceBuffer;
+  let score;
   let inHall = false;
+  let onBoard = false;
   const voices = new Map();
 
   const random = (min, max) => min + Math.random() * (max - min);
@@ -255,11 +257,24 @@ window.createTowerAudio = function createTowerAudio(enabled) {
     }
   }
 
+  function updateScore() {
+    if (!enabled || !onBoard || document.hidden) {
+      score?.pause();
+      return;
+    }
+    if (!score) {
+      score = new Audio('assets/tower-vigil.wav');
+      score.loop = true;
+    }
+    if (score.paused) score.play().catch(() => {});
+  }
+
   function updateOutput() {
     const audible = enabled && !document.hidden;
     if (master) master.gain.setTargetAtTime(audible ? .84 : 0, context.currentTime, .006);
     if (!audible) stopCues();
     updateAmbience();
+    updateScore();
   }
 
   document.addEventListener('visibilitychange', updateOutput);
@@ -267,6 +282,10 @@ window.createTowerAudio = function createTowerAudio(enabled) {
   return {
     play,
     stopCues,
+    setOnBoard(visible) {
+      onBoard = visible;
+      updateScore();
+    },
     setHall(visible) {
       if (inHall === visible) return;
       inHall = visible;

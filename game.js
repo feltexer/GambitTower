@@ -139,6 +139,7 @@
     $('game-nav').append($('preferences'));
     $('home').hidden = true;
     $('stage').hidden = false;
+    audio.setOnBoard(true);
     window.scrollTo(0, 0);
     return true;
   }
@@ -150,6 +151,7 @@
   function showHome() {
     cancelSearch();
     audio.stopCues();
+    audio.setOnBoard(false);
     hall.setVisible(false);
     $('notice').hidden = true;
     renderHome();
