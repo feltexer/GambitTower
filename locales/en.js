@@ -107,7 +107,6 @@ window.towerLocales.en = {
     "locked": "Locked",
     "cleared": "Cleared",
     "resume": "Resume",
-    "openLessons": "Open lessons",
     "duelIntro": "Challenge any guardian in free play. To unlock floors, win games in the tower.",
     "opponent": "Opponent",
     "difficulty": "Difficulty",
