@@ -718,59 +718,116 @@ dialog[open] { animation: reveal .19s ease-out }
 #curriculum { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem }
 #curriculum .sprite { flex: none; width: 2.46em }
 #curriculum .choice { gap: .33rem }
+/* A quiet reading surface for the match ledger. */
 #match-history {
-  --control: 2rem;
+  --ledger-text: #e6e1d8;
+  --ledger-muted: #b6aea2;
+  --ledger-accent: #d7b984;
+  --ledger-line: #ffffff12;
   display: flex;
   flex-direction: column;
-  gap: .6rem;
-  width: min(100%, 38rem);
-  margin-inline: auto;
-  padding: .75rem max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
-  border: 1px solid #957043;
-  color: var(--ivory);
-  background: linear-gradient(150deg,#231815,#120d0b 82%);
-  box-shadow: inset 0 0 0 3px #100a07, 0 6px 24px #000b;
-  font-size: .98rem;
+  gap: 16px;
+  width: min(calc(100% - 24px), 38rem);
+  margin: 12px auto;
+  padding: 18px;
+  border: 1px solid #8b76534d;
+  border-radius: 12px;
+  color: var(--ledger-text);
+  background: linear-gradient(155deg, #29251f, #1d1b18 70%);
+  box-shadow: 0 16px 48px #0007;
+  font: 14px/1.5 "Segoe UI", "Helvetica Neue", sans-serif;
+  text-shadow: none;
   animation: reveal .19s ease-out;
 }
-.history-heading { display: flex; align-items: center; justify-content: space-between; gap: .4rem }
-.history-heading h2 { color: var(--gold); font-size: 1.07rem; line-height: 1.15 }
-#history-captures {
-  display: grid;
-  gap: .2rem;
-  padding-block: .4rem;
-  border-block: 1px solid #facc8030;
+.history-heading, .history-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-#captures-title { margin: 0; color: var(--muted); font-size: .85em; font-weight: normal }
+.history-heading { flex: none; justify-content: space-between; padding-bottom: 14px; border-bottom: 1px solid var(--ledger-line) }
+.history-title-group { min-width: 0 }
+.history-title-group > svg { width: 20px; height: 20px; color: var(--ledger-accent) }
+.history-heading h2 { color: #eee3cc; font-size: 19px; line-height: 1.3; letter-spacing: .01em }
+#history-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ledger-line);
+  border-radius: 6px;
+  background: #ffffff05;
+}
+#history-close svg { width: 17px; height: 17px; color: var(--ledger-muted) }
+#history-close:hover { background: #ffffff0d; border-color: #d7b98466 }
+#history-close:hover svg { color: var(--ledger-text) }
+#history-captures { display: grid; flex: none; gap: 6px }
+#captures-title {
+  margin: 0 0 3px;
+  color: var(--ledger-muted);
+  font: 500 11px/1.5 "Segoe UI", "Helvetica Neue", sans-serif;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+#history-captures .capture-row { gap: 8px; padding: 8px 10px; border: 1px solid var(--ledger-line); border-radius: 6px; background: #ffffff03 }
+#history-captures .capture-side { display: inline-flex; align-items: center; gap: 8px; min-width: 78px; color: var(--ledger-text) }
+#history-captures .capture-side::before { content: ""; width: 9px; height: 9px; flex: none; border: 1px solid #f3ead470; border-radius: 50%; background: #e6dfd0 }
+#history-captures #b-captures .capture-side::before { background: #181715 }
+#history-captures .capture-empty { color: var(--ledger-muted); font-size: 13px }
+#history-captures .capture-pieces { gap: 5px }
+#history-captures .captured-piece { font-size: 12px; color: var(--ledger-text) }
+#history-captures .captured-piece .sprite { width: 25px }
+#history-captures .material-ahead { margin-left: auto; color: var(--ledger-accent); font-size: 13px; font-weight: 500 }
 #history-scroll {
-  min-height: 0;
+  min-height: 100px;
   max-height: 36dvh;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #9c7650 #211610;
+  scrollbar-color: #776a55 #211e19;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--ledger-line);
+  border-radius: 8px;
+  background: #12110f33;
 }
-.history-table { width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums; text-align: center }
-.history-table :is(td, th) { padding: .18em .15em; border-bottom: 1px solid #facc8030 }
-.history-table th { color: var(--gold); font-weight: normal }
-.history-table thead th { position: sticky; top: 0; background: #1d1410 }
-.history-table .latest-move { color: #ffe1a0; background: #86612b46 }
-#history-first { color: var(--muted) }
-#history-notation summary { color: var(--gold); cursor: pointer }
-.notation { font-size: .86em; margin-top: .35rem; white-space: pre-line }
-@media (min-width: 1000px) and (min-height: 570px) and (min-aspect-ratio: 3/2) {
+#history-scroll:focus-visible, #history-notation summary:focus-visible { outline: 2px solid var(--ledger-accent); outline-offset: 3px }
+.history-table { width: 100%; border-spacing: 0; table-layout: fixed; font-variant-numeric: tabular-nums; text-align: center }
+.history-table :is(td, th) { padding: 9px 5px; border-bottom: 1px solid var(--ledger-line) }
+.history-table th { color: var(--ledger-muted); font-weight: 400 }
+.history-table thead th { position: sticky; top: 0; z-index: 1; background: #2b2721; font-size: 12px; font-weight: 500 }
+.history-table th:first-child { width: 17%; font-size: 12px; color: var(--ledger-muted) }
+.history-table tbody td { font: 14px/1.5 Consolas, "Liberation Mono", monospace; color: var(--ledger-text) }
+.history-table tbody tr:nth-child(even) { background: #ffffff03 }
+.history-table tbody tr:last-child > * { border-bottom: 0 }
+.history-table td.latest-move { color: #f3d9a8; background: #d7b9841c; box-shadow: inset 0 -2px #c5a16b }
+#history-first { padding: 22px 14px; border: 1px dashed #d7b98433; border-radius: 8px; color: var(--ledger-muted); text-align: center }
+#history-notation { flex: none; border-top: 1px solid var(--ledger-line); padding-top: 4px }
+#history-notation summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; color: var(--ledger-muted); font-size: 13px; cursor: pointer; list-style: none }
+#history-notation summary::-webkit-details-marker { display: none }
+#history-notation summary:hover { color: var(--ledger-text) }
+#history-notation summary svg { width: 14px; height: 14px; color: currentColor; transition: transform .18s ease }
+#history-notation[open] summary svg { transform: rotate(90deg) }
+.notation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; max-height: 26dvh; overflow: auto; margin: 4px 0 0; padding: 0 0 6px; scrollbar-width: thin; scrollbar-color: #776a55 #211e19 }
+.notation > div { display: flex; align-items: center; gap: 8px; min-width: 0 }
+.notation dt { display: grid; place-items: center; flex: none; min-width: 30px; height: 27px; padding-inline: 3px; border: 1px solid #d7b98424; border-radius: 4px; background: #d7b98408; color: #dbc59e; font: 13px/1 Consolas, "Liberation Mono", monospace }
+.notation dd { min-width: 0; margin: 0; color: var(--ledger-muted); font-size: 12px; overflow-wrap: anywhere }
+@media (min-width: 1400px) and (min-height: 650px) and (min-aspect-ratio: 3/2) {
   #match-history {
     position: fixed;
     z-index: 3;
-    top: 35%;
-    bottom: 22%;
+    top: 23%;
+    bottom: 18%;
     right: clamp(22px, 3.5vw, 112px);
-    width: min(17vw, 280px);
-    padding: .63rem;
+    width: clamp(260px, 19vw, 320px);
+    margin: 0;
+    padding: 18px;
     overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #776a55 #211e19;
   }
-  .history-heading h2 { font-size: clamp(.88rem, 1.42vw, .98rem) }
-  #history-scroll { flex: 1 1 auto; max-height: none }
+  #match-history:has(#history-scroll[hidden]) { bottom: auto }
+  #history-scroll { flex: 1 0 100px; max-height: none }
 }
 
 /* Keep the board large, with tools below it for narrow screens. */
