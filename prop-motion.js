@@ -180,24 +180,10 @@ window.createHallMotion = function createHallMotion(canvas) {
     'L104 462Q78 465 49 466Q24 466 0 463Z'
   );
 
-  function drawBookJump(lift, shade) {
-    // The part left behind by the jump is a shadowed gap above the stationary lower book.
+  function drawBookLift(amount, shade) {
+    // Rock the upper book along the slant of the seam. The binding stays in contact with the stack.
     ctx.save();
-    ctx.clip(bookOutline);
-    ctx.fillStyle = linear(0, 422, 210, 448, [[0, '#1b1411'], [.48, '#242326'], [.85, '#242c33'], [1, '#2c3740']]);
-    ctx.fillRect(0, 384, 215, 85);
-    // Reuse a patch of masonry from the rear wall for texture in the gap.
-    ctx.globalAlpha = .52;
-    ctx.filter = 'brightness(.70)';
-    ctx.drawImage(image, 1605, 270, 74, 54, 0, 409, 215, 61);
-    ctx.globalAlpha = 1;
-    ctx.filter = 'none';
-    ctx.fillStyle = linear(92, 430, 98, 470, [[0, '#16100e00'], [1, '#130d0ac9']]);
-    ctx.fillRect(0, 384, 215, 85);
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(0, -lift);
+    ctx.transform(1, .085 * amount, 0, 1 + amount, 0, -468 * amount);
     ctx.clip(bookOutline);
     ctx.filter = shade;
     ctx.drawImage(image, 0, 384, 214, 84, 0, 384, 214, 84);
@@ -244,9 +230,9 @@ window.createHallMotion = function createHallMotion(canvas) {
     const rebound = age >= bookLanding;
     const progress = rebound ? (age - bookLanding) / bookSettle : age / bookLanding;
     if (progress < 1) {
-      const height = rebound ? 4 : 28;
-      const lift = height * 4 * progress * (1 - progress);
-      if (lift > .25) drawBookJump(lift, shade);
+      const peak = rebound ? .045 : .24;
+      const amount = peak * 4 * progress * (1 - progress);
+      if (amount > .003) drawBookLift(amount, shade);
     }
     drawBookDust(age - bookLanding);
   }
