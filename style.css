@@ -617,24 +617,41 @@ dialog[open] { animation: reveal .19s ease-out }
 #modal p { color: #dfc7a6; margin-bottom: 1em }
 #modal > .metal { width: 100%; margin-top: .5em }
 #modal .eyebrow { justify-content: center; margin: 1.3em 0 .6em; font-size: .79em }
+.settings { width: 30rem }
+.settings #modal h2 { overflow-wrap: anywhere }
 .setting-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: .65rem;
+  min-width: 0;
   min-height: 3rem;
-  padding-block: .45rem;
+  padding-block: .6rem;
   text-align: left;
 }
+.setting-row:has(> select) { grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) }
 .setting-row + .setting-row { border-top: 1px solid #90613866 }
-.setting-row label { cursor: pointer }
+.setting-row label { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer }
 .settings input { accent-color: var(--gold); cursor: pointer }
-.setting-row select { padding-inline: .65em; cursor: pointer }
+.setting-row select {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 2.7rem;
+  padding: .5em 2rem .5em .75em;
+  font: 1rem/1.35 Alegreya, Georgia, serif;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
 .setting-row option { color: var(--ivory); background: #191210 }
-.setting-row input[type="checkbox"] { width: 1.15rem; height: 1.15rem; margin: 0 .2rem 0 0 }
-.volume-setting { flex-wrap: wrap; row-gap: .15rem }
+.setting-row input[type="checkbox"] { justify-self: end; width: 1.15rem; height: 1.15rem; margin: 0 .2rem 0 0 }
+.volume-setting { row-gap: .35rem }
 #volume-value { color: var(--gold); font-variant-numeric: tabular-nums }
-#master-volume { width: 100%; height: 1.6rem; margin: 0 }
+#master-volume { grid-column: 1 / -1; min-width: 0; width: 100%; height: 1.6rem; margin: 0 }
+@media (max-width: 600px) {
+  .setting-row:has(> select) { grid-template-columns: minmax(0, 1fr); gap: .35rem }
+}
 .link { display: block; margin: .83em auto 0; color: var(--gold); padding: .3em }
 .link:hover { color: #fff0c5; text-decoration: underline }
 .link.resign-action { color: #f0a38f }
