@@ -211,6 +211,7 @@
   --room-width: 100%;
   --painting-height: min(50vw, 90dvh);
   --hall-panorama-top: max(-1.6dvh, calc(max(172px, 29dvh) - var(--painting-height) * .39));
+  --tavern-table-edge: calc(var(--hall-panorama-top) + var(--painting-height) * .548);
   display: grid;
   grid-template: auto auto 1fr / minmax(0, 1fr);
   background: radial-gradient(ellipse at 50% 49%, #301c11, #0e0907 76%);
@@ -243,6 +244,34 @@
 }
 .friend-match .room::after { content: none }
 .friend-match #dust { display: none }
+#tavern-table-light {
+  position: absolute;
+  top: var(--tavern-table-edge);
+  left: 0;
+  width: 30.5%;
+  height: calc(var(--painting-height) * .37);
+  pointer-events: none;
+}
+#tavern-table-light > div {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+  /* Follow the tabletop around the mug and its handle. */
+  clip-path: polygon(0 0, 55% 0, 57% 6%, 61.5% 11%, 65% 15%, 71% 19%, 100% 22%, 100% 100%, 0 100%);
+}
+.table-firelight-dim {
+  mix-blend-mode: multiply;
+  background:
+    radial-gradient(ellipse 34% 49% at 44% 17%, #72513de6, transparent),
+    radial-gradient(ellipse 48% 58% at 38% 40%, #80543ab8, transparent);
+}
+.table-firelight-glow {
+  mix-blend-mode: color-dodge;
+  background:
+    radial-gradient(ellipse 29% 42% at 45% 15%, #bb814cd9, #ad613254 63%, transparent),
+    radial-gradient(ellipse 49% 58% at 37% 39%, #a962378c, transparent);
+}
 .friend-match #surface::after {
   content: "";
   position: absolute;
@@ -339,8 +368,7 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
 }
 @media (aspect-ratio > 7/5) and (width > 720px) {
   .friend-match #board {
-    --table-edge: calc(var(--hall-panorama-top) + var(--painting-height) * .548);
-    max-height: calc(90.4% - var(--table-edge) - 6px);
+    max-height: calc(90.4% - var(--tavern-table-edge) - 6px);
   }
 }
 @media (max-aspect-ratio: 7/5), (max-width: 720px) {

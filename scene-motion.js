@@ -281,6 +281,8 @@
   window.createTavernMotion = function createTavernMotion(canvas) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return { show() {}, react() {} };
+    const tableLight = document.getElementById('tavern-table-light');
+    const [tableDim, tableGlow] = tableLight.children;
 
     const flowMargin = 18;
     const hearthX = 134, hearthY = 225;
@@ -304,7 +306,6 @@
     spillInk.scale(.5, .5);
     glow(spillInk, 216, 347, 274, 211, '#ff873b', .42);
     glow(spillInk, 228, 419, 122, 79, '#ffa54a', .25);
-    glow(spillInk, 236, 523, 231, 138, '#ff963d', .43);
     glow(spillInk, 397, 406, 167, 130, '#f08038', .13);
     glow(spillInk, 403, 493, 205, 137, '#e67f36', .16);
     glow(spillInk, 619, 361, 146, 132, '#e17634', .12);
@@ -342,6 +343,7 @@
 
     function show(visible) {
       canvas.hidden = !visible;
+      tableLight.hidden = !visible;
       frames.setVisible(visible);
       if (!visible) {
         start = undefined;
@@ -414,6 +416,12 @@
       ctx.globalAlpha = .15 + light * .83;
       ctx.drawImage(spill, 0, 0, spill.width * 2, spill.height * 2);
       ctx.restore();
+
+      // Relight the visible wood, including the stretched foreground under the board.
+      const flutter = .06 * Math.sin(time * 8.9) + .035 * Math.sin(time * 13.7 + .9);
+      const reflection = smoothstep(light + flutter);
+      tableDim.style.opacity = (.05 + (1 - reflection) * .66).toFixed(3);
+      tableGlow.style.opacity = (.05 + reflection * .74).toFixed(3);
     }
 
     function drawSteam(time, stirAge) {
