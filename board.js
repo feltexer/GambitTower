@@ -105,6 +105,7 @@ window.createBoard = function createBoard(onSquare) {
     cancelDrag();
     const checked = game.isCheck() ? game.turn() : null;
     const origin = animate && figures.get(animate.from)?.getBoundingClientRect();
+    let contactDelay = 0;
     for (const [sq, cell] of cells) {
       const man = game.get(sq);
       const legal = options.find(move => move.to === sq);
@@ -148,20 +149,24 @@ window.createBoard = function createBoard(onSquare) {
         const x = origin.left + origin.width / 2 - finish.left - finish.width / 2;
         const y = origin.bottom - finish.bottom;
         const lift = Math.min(20, finish.width * .29);
+        const duration = 225;
+        const contact = .82;
+        contactDelay = duration * contact / 1000;
         node.animate([
           { translate: x + 'px ' + y + 'px', zIndex: 12, offset: 0 },
           { translate: x * .57 + 'px ' + (y * .57 - lift) + 'px', zIndex: 12, offset: .42 },
           { translate: '0 0', zIndex: 12, offset: .84 },
           { translate: '0 0', zIndex: 12, offset: 1 }
-        ], { duration: 225, easing: 'ease-out' });
+        ], { duration, easing: 'ease-out' });
         node.firstChild.animate([
           { scale: '1' },
-          { scale: '1', offset: .82 },
+          { scale: '1', offset: contact },
           { scale: '1.035 .964', offset: .91 },
           { scale: '1' }
-        ], { duration: 225 });
+        ], { duration });
       }
     }
+    return contactDelay;
   }
 
   function squareAt(element) {

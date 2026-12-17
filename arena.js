@@ -1,6 +1,7 @@
 'use strict';
 
-window.createMoonlitHall = function createMoonlitHall({ sound, translate }) {
+window.createMoonlitHall = function createMoonlitHall({ audio, translate }) {
+  const { play: sound } = audio;
   const root = document.getElementById('moonlit-hall');
   const candles = document.getElementById('hall-candles');
   const book = document.getElementById('hall-book');
@@ -64,15 +65,20 @@ window.createMoonlitHall = function createMoonlitHall({ sound, translate }) {
     tell(dark ? 'hallDimmed' : 'hallLit');
   });
 
+  function closeBook() {
+    setNote(false, true);
+    sound('bookClose');
+  }
+
   book.addEventListener('click', () => {
-    setNote(!bookOpen, true);
-    sound('folio');
+    if (bookOpen) closeBook();
+    else {
+      setNote(true, true);
+      sound('bookOpen');
+    }
   });
 
-  close.addEventListener('click', () => {
-    setNote(false, true);
-    sound('folio');
-  });
+  close.addEventListener('click', closeBook);
 
   skull.addEventListener('click', () => {
     if (echoing) return;
@@ -86,13 +92,14 @@ window.createMoonlitHall = function createMoonlitHall({ sound, translate }) {
 
   function dismissNote() {
     if (root.hidden || !bookOpen) return false;
-    setNote(false, true);
+    closeBook();
     return true;
   }
 
   function setVisible(visible) {
     if (visible === !root.hidden) return;
     root.hidden = !visible;
+    audio.setHall(visible);
     if (visible) {
       motion.show();
       return;

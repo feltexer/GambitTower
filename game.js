@@ -66,9 +66,8 @@
   let game, played, selected, options, hint, result, lesson, trial, pending;
   let thinkingHint = false;
   let lastReply = 0;
-  let audio, noise;
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const hall = window.createMoonlitHall({ sound, translate: t });
+  const audio = window.createTowerAudio(state.sound);
+  const hall = window.createMoonlitHall({ audio, translate: t });
 
   function applyLanguage(code) {
     state.language = code;
@@ -150,6 +149,7 @@
 
   function showHome() {
     cancelSearch();
+    audio.stopCues();
     hall.setVisible(false);
     $('notice').hidden = true;
     renderHome();
@@ -158,63 +158,6 @@
     $('home').hidden = false;
     window.scrollTo(0, 0);
     $('home-campaign').focus({ preventScroll: true });
-  }
-
-  // Brief envelopes separate a wood tap, a paper scrape and a hollow knock.
-  const cues = {
-    move:    { tones: [155], body: .075, gain: .10, noise: [850, .055, .056] },
-    capture: { tones: [211, 115], body: .09, gain: .12, noise: [670, .08, .10] },
-    success: { tones: [392, 523, 784], body: .58, gain: .10, gap: .13 },
-    snuff:   { noise: [820, .24, .12] },
-    flame:   { noise: [1400, .14, .09] },
-    folio:   { noise: [2160, .17, .095] },
-    knock:   { tones: [129, 128, 112], body: .105, gain: .12, gap: .14, noise: [405, .055, .075] },
-    moon:    { tones: [293.66, 440, 523.25], body: .61, gain: .035, gap: .10 }
-  };
-
-  function envelope(start, duration, volume) {
-    const gain = audio.createGain();
-    gain.gain.setValueAtTime(.0001, start);
-    gain.gain.exponentialRampToValueAtTime(volume, start + .006);
-    gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
-    gain.connect(audio.destination);
-    return gain;
-  }
-
-  function playNoise(start, center, duration, volume) {
-    if (!noise) {
-      noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * .28), audio.sampleRate);
-      const samples = noise.getChannelData(0);
-      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-    }
-    const source = audio.createBufferSource(), filter = audio.createBiquadFilter();
-    source.buffer = noise;
-    filter.type = 'bandpass';
-    filter.frequency.value = center;
-    filter.Q.value = .75;
-    source.connect(filter).connect(envelope(start, duration, volume));
-    source.start(start);
-    source.stop(start + duration);
-  }
-
-  function sound(kind, delay = 0) {
-    if (!state.sound || !window.AudioContext) return;
-    try {
-      audio ??= new AudioContext();
-      if (audio.state === 'suspended') audio.resume().catch(() => {});
-      const cue = cues[kind];
-      const start = audio.currentTime + delay;
-      if (cue.noise) playNoise(start, ...cue.noise);
-      cue.tones?.forEach((hz, i) => {
-        const osc = audio.createOscillator(), at = start + i * (cue.gap ?? .019);
-        osc.type = cue.body > .25 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(hz, at);
-        if (cue.body < .25) osc.frequency.exponentialRampToValueAtTime(hz * .65, at + .06);
-        osc.connect(envelope(at, cue.body, cue.gain));
-        osc.start(at);
-        osc.stop(at + cue.body);
-      });
-    } catch { /* Audio may be disabled by browser policy. */ }
   }
 
   function volume() {
@@ -283,10 +226,8 @@
     save();
     if (!result && game.turn() === 'w') lastReply = played.length;
     render(animate);
-    if (result) {
-      if (result.win && animate) sound('success');
-      showResult();
-    } else startOpponent();
+    if (result) showResult();
+    else startOpponent();
   }
 
   function resultMessage() {
@@ -393,8 +334,18 @@
         $('captures').append(image);
       }
     }
-    board.render(game, { selected, options, last: played.at(-1), hint, animate, names: locale.names, t,
+    const contact = board.render(game, { selected, options, last: played.at(-1), hint, animate, names: locale.names, t,
       target: lesson && !lesson.solved && lesson.index === 0 ? puzzle()[1].slice(2, 4) : null });
+    if (animate) {
+      const file = 'abcdefgh'.indexOf(animate.to[0]);
+      const pan = (file - 3.5) * .075;
+      audio.play(animate.captured ? 'capture' : 'move', {
+        delay: Math.max(0, contact - (animate.captured ? .03 : 0)),
+        pan,
+        piece: animate.promotion ?? animate.piece
+      });
+      if (solved || result?.win) audio.play('success', { delay: contact + .12 });
+    }
   }
 
   function play(move) {
@@ -415,13 +366,11 @@
         save();
       }
       played.push(actual);
-      sound('success');
       render(actual);
       return;
     }
     played.push(actual);
     match().moves.push({ from: actual.from, to: actual.to, promotion: actual.promotion });
-    sound(actual.captured ? 'capture' : 'move', reducedMotion.matches ? 0 : .18);
     afterMove(actual);
   }
 
@@ -567,7 +516,6 @@
       state.grimmTrialSeen = true;
       save();
     }
-    sound(solved ? 'success' : 'move', reducedMotion.matches ? 0 : .18);
     render(move);
     if (solved) $('advance').focus({ preventScroll: true });
     else startOpponent();
@@ -824,9 +772,10 @@
   $('undo').onclick = undo;
   $('volume').onclick = () => {
     state.sound = !state.sound;
+    audio.setEnabled(state.sound);
     volume();
     save();
-    sound('move');
+    if (state.sound) audio.play('move');
   };
   $('language').addEventListener('change', event => {
     const code = event.target.value;
