@@ -354,7 +354,7 @@ header button { pointer-events: auto }
 /* The board frame, inlay and squares are transformed together by board.js. */
 #board {
   --ratio: .84;
-  --rim: 4.65%;
+  --rim: max(4.65%, 24px);
   --flat-height: 57%;
   --flat-width: 57vw;
   position: absolute;
@@ -451,17 +451,27 @@ header button { pointer-events: auto }
 @media (hover: hover) {
   .tile:hover { box-shadow: inset 0 0 0 2px #f4d0a6 }
 }
-.coordinate {
+.coordinate-rail {
   position: absolute;
-  font: normal clamp(12px, 2.45cqw, 32px)/1 Georgia, serif;
-  color: #eabe7b;
-  text-shadow: 0 1px 3px #090300;
+  display: grid;
+  place-items: center;
+  font: 600 clamp(11px, 1.9cqw, 16px)/1 Alegreya, Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: #e4c997;
+  text-shadow: 0 -1px #201009, 0 1px #6b4c32;
   pointer-events: none;
-  transform: translate(-50%, -50%);
 }
-#board.coordinates-hidden .coordinate { display: none }
-.south { left: var(--pos); top: 102.47% }
-.west { left: -2.52%; top: var(--pos) }
+#board.coordinates-hidden .coordinate-rail { display: none }
+.coordinate-files {
+  inset: auto var(--rim) 0;
+  height: var(--rim);
+  grid-template-columns: repeat(8, 1fr);
+}
+.coordinate-ranks {
+  inset: var(--rim) auto var(--rim) 0;
+  width: var(--rim);
+  grid-template-rows: repeat(8, 1fr);
+}
 .corner {
   position: absolute;
   width: 7%;
