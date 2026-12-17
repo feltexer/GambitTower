@@ -313,6 +313,21 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
   object-fit: cover;
   object-position: center 24%;
 }
+.friend-setup { min-width: 0 }
+#modal .friend-setup p { margin-bottom: .45em }
+.friend-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .45rem;
+}
+.friend-modes .choice { min-height: 40px; padding: .45em .35em }
+.friend-modes .choice[aria-pressed=false]:not(:hover):not(:focus-visible) { color: #bda680; background: #100c0b }
+#hint-count {
+  color: var(--gold);
+  font: 600 .78em/1 Alegreya, Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 @media (max-height: 480px) and (min-width: 550px) {
   dialog.friend-intro { width: min(620px, 94vw) }
   .friend-intro #modal {
@@ -324,7 +339,7 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
   }
   .friend-intro #modal h2, .friend-intro #modal > button { grid-column: 1 / -1; margin: 0 }
   .friend-intro #modal h2::after { margin: .4em auto .15em }
-  .friend-intro #modal p { margin: 0; text-align: left }
+  .friend-intro #modal p { text-align: left }
   .tavern-preview { width: 100%; margin: 0 }
 }
 @media (aspect-ratio > 7/5) and (min-width: 641px) {

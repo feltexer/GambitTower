@@ -13,9 +13,11 @@
   const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
   const roman = ['I', 'II', 'III'];
   const storageKey = 'gambit-tower-v1';
+  const friendHintLimit = 3;
   const pieceValues = { q: 9, r: 5, b: 3, n: 3, p: 1, k: 0 };
   const pieceGlyphs = { q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
   const emptyMatch = () => ({ moves: [], resigned: false });
+  const friendHintBudget = () => ({ w: friendHintLimit, b: friendHintLimit });
   const cleanStart = () => ({
     mode: 'tower', floor: 0, wins: 0, floors: rivals.map(emptyMatch),
     free: { ...emptyMatch(), enemy: 0, level: 0 }, friend: emptyMatch(), completed: [],
@@ -33,12 +35,32 @@
           && Array.isArray(data.completed) && Array.isArray(data.floors)
           && data.floors.length === rivals.length && [...data.floors, data.free].every(m => Array.isArray(m.moves))) {
         data.completed = lessons.map((_, i) => i).filter(i => data.completed.includes(i));
-        // Saves from before two-player games have no friend game. A friend game stores who resigned.
+        // Older friend saves start with a full allowance. An unplayed slot is still empty.
         const friend = data.friend;
-        data.friend = friend && Array.isArray(friend.moves) ? {
-          moves: friend.moves,
-          resigned: ['w', 'b'].includes(friend.resigned) ? friend.resigned : false
-        } : emptyMatch();
+        data.friend = emptyMatch();
+        if (friend && Array.isArray(friend.moves)) {
+          const restored = data.friend;
+          restored.moves = friend.moves;
+          restored.resigned = ['w', 'b'].includes(friend.resigned) ? friend.resigned : false;
+          if (friend.hintsLeft === null) restored.hintsLeft = null;
+          else if (friend.hintsLeft !== undefined || restored.moves.length || restored.resigned) {
+            restored.hintsLeft = friendHintBudget();
+            for (const side of ['w', 'b']) {
+              const remaining = friend.hintsLeft?.[side];
+              if (Number.isInteger(remaining)) {
+                restored.hintsLeft[side] = Math.min(friendHintLimit, Math.max(0, remaining));
+              }
+            }
+          }
+
+          const lastHint = friend.hint;
+          if (restored.hintsLeft
+              && typeof lastHint?.from === 'string' && /^[a-h][1-8]$/.test(lastHint.from)
+              && typeof lastHint.to === 'string' && /^[a-h][1-8]$/.test(lastHint.to)) {
+            const { from, to, promotion, revealed } = lastHint;
+            restored.hint = { from, to, promotion, revealed: revealed === true };
+          }
+        }
         data.language = supports(data.language) ? data.language : defaultLanguage;
         data.boardView = data.boardView === 'flat' ? 'flat' : 'perspective';
         data.coordinates = data.coordinates !== false;
@@ -83,6 +105,8 @@
   const tower = () => state.mode === 'tower';
   // Two people share the device: both colours are played here, and no bot replies.
   const duo = () => friend() && !lesson && !trial;
+  const canAskFriendHint = () => state.friend.hintsLeft
+    && (state.friend.hintsLeft[game.turn()] > 0 || Boolean(state.friend.hint));
   const match = () => free() ? state.free : friend() ? state.friend : state.floors[state.floor];
   const enemy = () => free() ? state.free.enemy : state.floor;
   const rival = () => locale.rivals[enemy()];
@@ -184,7 +208,7 @@
 
   function friendMatchSummary() {
     const stored = state.friend;
-    if (!stored.moves.length && !stored.resigned) return {};
+    if (stored.hintsLeft === undefined && !stored.moves.length && !stored.resigned) return {};
     try {
       const { position } = replayMatch(stored);
       return { turn: position.turn(), ended: outcome(position, stored)?.title };
@@ -334,6 +358,7 @@
       ({ position: game, moves: played } = replayMatch(match()));
     } catch {
       Object.assign(match(), emptyMatch());
+      if (friend()) delete state.friend.hint;
       game = new Chess();
       played = [];
       notify('invalidSave');
@@ -342,6 +367,10 @@
     lastReply = 0;
     dismissedReply = null;
     result = outcome(game, match());
+    if (duo() && !result && state.friend.hint) {
+      if (state.friend.hintsLeft[game.turn()] === friendHintLimit
+          || !setHint(state.friend.hint, state.friend.hint.revealed)) delete state.friend.hint;
+    }
     placeBoard();
     afterMove();
     if (cameFromMenu) focusBoard();
@@ -540,9 +569,18 @@
     const hintButton = $('hint');
     const hintLabel = t((!practicing && hint) || trial?.hintUsed ? 'revealHint' : 'hint');
     if ($('hint-label').textContent !== hintLabel) $('hint-label').textContent = hintLabel;
-    hintButton.title = hintLabel + ' (H)';
-    hintButton.hidden = !!result || solved;
-    hintButton.disabled = game.turn() !== player;
+    const showHintCount = twoPlayers && Boolean(state.friend.hintsLeft);
+    const remaining = showHintCount ? state.friend.hintsLeft[player] : 0;
+    const hintCount = $('hint-count');
+    hintCount.hidden = !showHintCount;
+    if (showHintCount) hintCount.textContent = remaining + '/' + friendHintLimit;
+    const hintDescription = showHintCount
+      ? t('friendHintCount', { action: hintLabel, count: remaining, total: friendHintLimit })
+      : hintLabel;
+    hintButton.title = hintDescription + ' (H)';
+    hintButton.setAttribute('aria-label', hintDescription);
+    hintButton.hidden = !!result || solved || (twoPlayers && !showHintCount);
+    hintButton.disabled = game.turn() !== player || (twoPlayers && (bottom !== player || !canAskFriendHint()));
     hintButton.setAttribute('aria-disabled', String(hintButton.disabled || thinkingHint));
     $('undo').disabled = !played.length || !!result;
     $('advance').hidden = !solved && !result;
@@ -597,6 +635,7 @@
     }
     played.push(actual);
     match().moves.push({ from: actual.from, to: actual.to, promotion: actual.promotion });
+    if (duo()) delete state.friend.hint;
     afterMove(actual);
   }
 
@@ -649,6 +688,7 @@
       played.pop();
       match().moves.pop();
     } while (!duo() && game.turn() === 'b' && played.length);
+    if (duo()) delete state.friend.hint;
     lastReply = 0;
     dismissedReply = null;
     save();
@@ -688,7 +728,7 @@
     if (trial) replyInTrial();
     else search(false);
   }
-  function showHint(move, revealed = true) {
+  function setHint(move, revealed) {
     const legal = game.moves({ square: move.from, verbose: true });
     const candidate = legal.find(m => m.to === move.to && m.promotion === move.promotion);
     hint = candidate ? { move: candidate, revealed } : null;
@@ -696,11 +736,24 @@
       selected = candidate.from;
       options = legal;
     }
+    return candidate;
+  }
+  function showHint(move, revealed = true) {
+    const twoPlayers = duo();
+    if (twoPlayers && !canAskFriendHint()) return;
+    const candidate = setHint(move, revealed);
+    if (twoPlayers && candidate) {
+      const { from, to, promotion, color } = candidate;
+      if (!state.friend.hint) state.friend.hintsLeft[color]--;
+      state.friend.hint = { from, to, promotion, revealed };
+      save();
+    }
     if (lesson) lesson.feedback = hint ? 'hint' : null;
     render();
   }
   function suggest() {
     if ((!duo() && game.turn() !== 'w') || turning || result || lesson?.solved || trialSolved() || thinkingHint) return;
+    if (duo() && !canAskFriendHint()) return;
     if (trial) {
       const isCapture = played.length > 0;
       const reveal = trial.hintUsed;
@@ -714,6 +767,8 @@
       showHint({ from: code.slice(0, 2), to: code.slice(2, 4), promotion: code[4] });
     } else if (hint) {
       showHint(hint.move);
+    } else if (duo() && state.friend.hint) {
+      showHint(state.friend.hint, state.friend.hint.revealed);
     } else {
       clearSelection();
       search(true);
@@ -996,22 +1051,42 @@
     if (free()) action(t('returnTower'), () => openFloor(state.floor), 'link');
   }
 
-  function showFriend() {
+  function friendModeButtons(withHints, container = $('modal')) {
+    const choices = document.createElement('div');
+    choices.className = 'friend-modes';
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-label', t('friendHints'));
+    container.append(choices);
+    const enabled = action(t('friendHintsOn', { count: friendHintLimit }), () => selectMode(true), 'choice', choices);
+    const disabled = action(t('friendHintsOff'), () => selectMode(false), 'choice', choices);
+    function selectMode(allowHints) {
+      withHints = allowHints;
+      enabled.setAttribute('aria-pressed', String(withHints));
+      disabled.setAttribute('aria-pressed', String(!withHints));
+    }
+    selectMode(withHints);
+    return () => withHints;
+  }
+
+  function startFriend(withHints) {
+    state.mode = 'friend';
+    state.friend = { ...emptyMatch(), hintsLeft: withHints ? friendHintBudget() : null };
+    loadMatch();
+  }
+
+  function showFriend(withHints = state.friend.hintsLeft !== null) {
     modal(t('tavernName'),
       '<img class="tavern-preview" src="assets/tavern.png" width="1774" height="887" alt="">' +
-      '<p>' + t('friendIntro') + '</p>', 'friend-intro');
-    function start() {
-      state.mode = 'friend';
-      state.friend = emptyMatch();
-      loadMatch();
-    }
+      '<div class="friend-setup"><p>' + t('friendIntro') + '</p></div>', 'friend-intro');
+    const selectedMode = friendModeButtons(withHints, document.querySelector('.friend-setup'));
     const { turn, ended } = friendMatchSummary();
     const ongoing = Boolean(turn) && !ended;
     action(t('startMatch'), () => {
-      if (!ongoing) return start();
+      const allowHints = selectedMode();
+      if (!ongoing) return startFriend(allowHints);
       modal(t('newMatch'), '<p>' + t('replaceFriendMatch') + '</p>');
-      action(t('startOver'), start);
-      action(t('back'), showFriend, 'link');
+      action(t('startOver'), () => startFriend(allowHints));
+      action(t('back'), () => showFriend(allowHints), 'link');
     });
     if (ongoing) {
       action(t('resume') + ' · ' + t(turn === 'w' ? 'whiteToMove' : 'blackToMove'), () => {
@@ -1032,7 +1107,9 @@
     modal(title, '<p>' + message + '</p>', summit ? 'map finale' : '');
     if (next) action(t('climb', { floor: roman[state.floor + 1] }), () => { state.floor++; loadMatch(); });
     if (summit) action(t('towerMap'), showTower);
+    const selectedMode = duo() ? friendModeButtons(state.friend.hintsLeft !== null) : null;
     action(t('rematch'), () => {
+      if (selectedMode) return startFriend(selectedMode());
       Object.assign(match(), emptyMatch());
       loadMatch();
     }, next || summit ? 'link' : 'metal lit');
@@ -1304,7 +1381,7 @@
     focusBoard();
   };
   $('home-duel').onclick = showDuel;
-  $('home-friend').onclick = showFriend;
+  $('home-friend').onclick = () => showFriend();
   $('home-map').onclick = showTower;
   $('tower').onclick = showTower;
   $('return').onclick = returnToMatch;
