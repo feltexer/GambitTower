@@ -9,7 +9,7 @@ window.createTowerAudio = function createTowerAudio(enabled) {
   const brass = [[1, .45, .34], [2.01, .19, .20], [2.74, .11, .13], [4.23, .07, .065], [5.47, .04, .035]];
   const pieceWeight = { p: 0, n: .36, b: .44, r: .64, q: .86, k: 1 };
 
-  let context, master, room, wind, windBuffer;
+  let context, master, room, ambience, ambienceBuffer;
   let inHall = false;
   const voices = new Map();
 
@@ -216,52 +216,42 @@ window.createTowerAudio = function createTowerAudio(enabled) {
     voices.clear();
   }
 
-  function renderWind() {
-    const length = rate * 11;
-    const buffer = context.createBuffer(2, length, rate);
-    const shared = Float32Array.from({ length }, bipolar);
-    const lower = coefficient(95, rate);
-    const upper = coefficient(485, rate);
-    const higher = coefficient(1150, rate);
-    // Warm the filters with the sound immediately before the loop boundary.
-    for (let channel = 0; channel < 2; channel++) {
-      const out = buffer.getChannelData(channel);
-      const detail = Float32Array.from({ length }, bipolar);
-      let slow = 0, middle = 0, high = 0;
-      for (let i = -1200; i < length; i++) {
-        const index = (i + length) % length;
-        slow += lower * (shared[index] - slow);
-        middle += upper * (shared[index] - middle);
-        high += higher * (detail[index] - high);
-        if (i < 0) continue;
-        const angle = 2 * Math.PI * i / length;
-        const gust = .65 + .19 * Math.cos(angle * 2) + .13 * Math.sin(angle * 3);
-        out[i] = (middle - slow) * gust * .43 + high * .048;
-      }
-    }
-    return buffer;
-  }
-
-  function updateWind() {
+  function updateAmbience() {
     const wanted = enabled && inHall && !document.hidden;
-    if (wanted && !wind && open()) {
-      windBuffer ??= renderWind();
+    if (wanted && !ambience && open()) {
+      if (!ambienceBuffer) {
+        ambienceBuffer = context.createBuffer(1, rate * 6, rate);
+        const samples = ambienceBuffer.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = bipolar();
+      }
+
       const source = context.createBufferSource();
-      source.buffer = windBuffer;
+      source.buffer = ambienceBuffer;
       source.loop = true;
+
+      // A steady band of air through the window, with the low rumble and hiss rolled off.
+      const windowAir = context.createBiquadFilter();
+      windowAir.type = 'bandpass';
+      windowAir.frequency.value = 620;
+      windowAir.Q.value = 1.25;
+
       const gain = context.createGain();
       gain.gain.value = 0;
-      source.connect(gain).connect(master);
-      source.start(0, random(0, windBuffer.duration));
-      gain.gain.setTargetAtTime(.12, context.currentTime, .35);
-      wind = { source, gain };
-    } else if (!wanted && wind) {
-      const { source, gain } = wind;
+      source.connect(windowAir).connect(gain).connect(master);
+      source.onended = () => {
+        source.disconnect();
+        windowAir.disconnect();
+        gain.disconnect();
+      };
+      source.start(0, random(0, ambienceBuffer.duration));
+      gain.gain.setTargetAtTime(.007, context.currentTime, .35);
+      ambience = { source, gain };
+    } else if (!wanted && ambience) {
+      const { source, gain } = ambience;
       const now = context.currentTime;
       gain.gain.setTargetAtTime(0, now, .11);
       source.stop(now + .65);
-      source.onended = () => { source.disconnect(); gain.disconnect(); };
-      wind = null;
+      ambience = null;
     }
   }
 
@@ -269,7 +259,7 @@ window.createTowerAudio = function createTowerAudio(enabled) {
     const audible = enabled && !document.hidden;
     if (master) master.gain.setTargetAtTime(audible ? .84 : 0, context.currentTime, .006);
     if (!audible) stopCues();
-    updateWind();
+    updateAmbience();
   }
 
   document.addEventListener('visibilitychange', updateOutput);
@@ -281,7 +271,7 @@ window.createTowerAudio = function createTowerAudio(enabled) {
       if (inHall === visible) return;
       inHall = visible;
       if (!visible) stopCues();
-      updateWind();
+      updateAmbience();
     },
     setEnabled(value) {
       enabled = value;
