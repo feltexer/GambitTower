@@ -125,6 +125,7 @@ window.createHall = function createHall({ audio, translate }) {
 window.createTavern = function createTavern({ audio, translate, onRing }) {
   const root = document.getElementById('tavern-scene');
   const feedback = document.getElementById('tavern-feedback');
+  const motion = window.createTavernMotion(document.getElementById('tavern-motion'));
   const replies = ['tavernBellReply', 'tavernBellStory', 'tavernBellToast'];
   const timers = new Map();
   let reply = 0;
@@ -141,6 +142,7 @@ window.createTavern = function createTavern({ audio, translate, onRing }) {
         if (prop === 'mug') updateLanguage();
       }, lifetime));
       audio.play(cue);
+      motion.react(prop);
       react();
     });
   }
@@ -159,6 +161,7 @@ window.createTavern = function createTavern({ audio, translate, onRing }) {
   function show(visible) {
     if (root.hidden === !visible) return;
     root.hidden = !visible;
+    motion.show(visible);
     line = visible ? 'tavernWelcome' : null;
     if (visible) return;
     reply = 0;

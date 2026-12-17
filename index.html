@@ -9,7 +9,7 @@
   <link rel="preload" href="assets/cover-v2.png" as="image">
   <link rel="preload" href="assets/pieces.png" as="image">
   <link rel="stylesheet" href="style.css?v=tavern">
-  <link rel="stylesheet" href="arena.css?v=tavern">
+  <link rel="stylesheet" href="arena.css?v=tavern-motion">
   <script defer src="vendor/chess.js"></script>
   <script defer src="content.js"></script>
   <script defer src="locales/en.js?v=tavern"></script>
@@ -17,11 +17,11 @@
   <script defer src="bot.js"></script>
   <script defer src="board.js?v=friend-match"></script>
   <script defer src="prop-motion.js"></script>
-  <script defer src="scene-motion.js"></script>
+  <script defer src="scene-motion.js?v=tavern-motion"></script>
   <script defer src="audio.js?v=tavern"></script>
-  <script defer src="arena.js?v=tavern"></script>
+  <script defer src="arena.js?v=tavern-motion"></script>
   <script defer src="history-window.js?v=72df752"></script>
-  <script defer src="game.js?v=tavern"></script>
+  <script defer src="game.js?v=tavern-motion"></script>
 </head>
 <body>
   <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
@@ -107,6 +107,7 @@
       <div id="painting"><div class="painting-table"></div></div>
       <canvas id="hall-motion"></canvas>
       <canvas id="guardian-motion"></canvas>
+      <canvas id="tavern-motion" hidden></canvas>
     </div>
     <div class="shadows" aria-hidden="true"></div>
     <div id="dust" aria-hidden="true"></div>
@@ -126,8 +127,7 @@
     </div>
     <div id="tavern-scene" hidden>
       <div class="hall-effects" aria-hidden="true">
-        <div class="hearth-glow"></div>
-        <div class="cider-fx"><i></i><i></i><i></i></div>
+        <div class="cider-fx"></div>
         <div class="bell-fx"><i></i><i></i></div>
       </div>
       <div class="hall-props" role="group" data-label="tavernProps">
