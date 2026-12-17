@@ -3,6 +3,12 @@
 window.towerLocales = {};
 window.towerLocales.ru = {
   "ui": {
+    "homeMenu": "Главное меню",
+    "homeModes": "Режимы игры",
+    "homeIntro": "Выиграйте три шахматные партии и помогите Чипу добраться до короны.",
+    "startClimb": "Начать восхождение",
+    "continueClimb": "Продолжить восхождение",
+    "resumeLesson": "Продолжить урок",
     "title": "Башня гамбита",
     "pageTitle": "Башня гамбита — шахматы с Чипом",
     "chip": "Чип",

@@ -2,6 +2,12 @@
 
 window.towerLocales.en = {
   "ui": {
+    "homeMenu": "Main menu",
+    "homeModes": "Game modes",
+    "homeIntro": "Win three games of chess and help Chip reach the crown.",
+    "startClimb": "Begin the climb",
+    "continueClimb": "Continue the climb",
+    "resumeLesson": "Resume lesson",
     "title": "Gambit Tower",
     "pageTitle": "Gambit Tower — Chess with Chip",
     "chip": "Chip",

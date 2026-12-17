@@ -89,6 +89,49 @@
     $('close').title = t('close');
     if (!$('notice').hidden && noticeMessage) $('notice').textContent = t(noticeMessage);
     volume();
+    renderHome();
+  }
+
+  function campaignFloor() {
+    return Math.min(state.wins, rivals.length - 1);
+  }
+
+  function renderHome() {
+    const floor = campaignFloor();
+    const started = state.wins > 0 || state.floors.some(entry => entry.moves.length || entry.resigned);
+    $('home-campaign-title').textContent = state.wins === rivals.length ? t('returnTower')
+      : t(started ? 'continueClimb' : 'startClimb');
+    $('home-floor').textContent = state.wins === rivals.length ? t('summit')
+      : floorName(floor) + ' · ' + locale.rivals[floor].hall;
+    $('home-lessons-title').textContent = t(lesson ? 'resumeLesson' : 'lessons');
+    $('home-progress').textContent = lesson ? lessonText(lesson.index).title
+      : t('lessonsDone', { done: state.completed.length, total: lessons.length });
+    $('home-wins').textContent = state.wins + ' / ' + rivals.length;
+    $('home-wins').setAttribute('aria-label', t('towerWins', { wins: state.wins, total: rivals.length }));
+  }
+
+  function enterStage() {
+    if (!$('stage').hidden) return false;
+    $('game-nav').append($('preferences'));
+    $('home').hidden = true;
+    $('stage').hidden = false;
+    window.scrollTo(0, 0);
+    return true;
+  }
+
+  function focusBoard() {
+    if (!$('dialog').open) $('board').querySelector('[tabindex="0"]').focus({ preventScroll: true });
+  }
+
+  function showHome() {
+    cancelSearch();
+    $('notice').hidden = true;
+    renderHome();
+    $('home-settings').append($('preferences'));
+    $('stage').hidden = true;
+    $('home').hidden = false;
+    window.scrollTo(0, 0);
+    $('home-campaign').focus({ preventScroll: true });
   }
 
   function sound(kind) {
@@ -137,6 +180,7 @@
   function loadMatch() {
     cancelSearch();
     $('dialog').close();
+    const cameFromMenu = enterStage();
     lesson = null;
     clearSelection();
     game = new Chess();
@@ -155,6 +199,7 @@
     $('painting').style.backgroundImage = 'url("assets/' + rivals[enemy()] + '.png")';
     lastReply = 0;
     afterMove();
+    if (cameFromMenu) focusBoard();
   }
 
   function outcome() {
@@ -370,7 +415,8 @@
     else play(move);
   }
   function startOpponent() {
-    if (!lesson && !result && game.turn() === 'b' && !$('dialog').open && !pending) search(false);
+    if ($('stage').hidden || lesson || result || $('dialog').open || pending) return;
+    if (game.turn() === 'b') search(false);
   }
   function showHint(move) {
     choose(move.from);
@@ -391,7 +437,7 @@
 
   function modal(title, body, kind = '') {
     cancelSearch();
-    render();
+    if (!$('stage').hidden) render();
     $('dialog').className = kind;
     $('notice').hidden = true;
     $('modal').innerHTML = '<h2 id="modal-heading">' + title + '</h2>' + body;
@@ -563,12 +609,14 @@
   function startLesson(index, step) {
     cancelSearch();
     $('dialog').close();
+    const cameFromMenu = enterStage();
     clearSelection();
     lesson = { index, step, solved: false, feedback: null };
     result = null;
     played = [];
     game = new Chess(puzzle()[0]);
     render();
+    if (cameFromMenu) focusBoard();
   }
 
   $('advance').onclick = () => {
@@ -592,6 +640,21 @@
       afterMove();
     }, 'link');
   };
+  $('home-button').onclick = showHome;
+  $('home-campaign').onclick = () => {
+    if (state.wins === rivals.length) return showTower();
+    state.mode = 'tower';
+    state.floor = campaignFloor();
+    loadMatch();
+  };
+  $('home-lessons').onclick = () => {
+    if (!lesson) return showLessons();
+    enterStage();
+    render();
+    focusBoard();
+  };
+  $('home-duel').onclick = showDuel;
+  $('home-map').onclick = showTower;
   $('tower').onclick = showTower;
   $('duel').onclick = showDuel;
   $('lessons').onclick = showLessons;
@@ -610,7 +673,7 @@
     if (!supports(code)) return;
     applyLanguage(code);
     save();
-    render();
+    if (!$('stage').hidden) render();
   });
   $('close').onclick = dismiss;
   $('dialog').addEventListener('cancel', e => { e.preventDefault(); dismiss(); });
@@ -620,7 +683,8 @@
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) dismiss();
   });
   document.addEventListener('keydown', e => {
-    if ($('dialog').open || e.target === $('language') || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if ($('stage').hidden || $('dialog').open || e.target === $('language')
+        || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.code === 'KeyH') suggest();
     if (e.code === 'KeyU') undo();
     if (e.key === 'Escape') { cancelSearch(); clearSelection(); render(); startOpponent(); }
@@ -633,6 +697,13 @@
     particle.style.animationDuration = 5 + Math.random() * 9 + 's';
     $('dust').append(particle);
   }
+  for (let i = 0; i < 13; i++) {
+    const ember = document.createElement('i');
+    ember.style.left = 47 + Math.random() * 51 + '%';
+    ember.style.top = 53 + Math.random() * 45 + '%';
+    ember.style.animationDelay = -Math.random() * 11 + 's';
+    ember.style.animationDuration = 7 + Math.random() * 6 + 's';
+    $('home-embers').append(ember);
+  }
   applyLanguage(state.language);
-  loadMatch();
 })();
