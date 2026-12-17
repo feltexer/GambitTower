@@ -678,12 +678,12 @@
     $('dialog').close();
     startOpponent();
   }
-  function action(label, click, cls = 'metal lit') {
+  function action(label, click, cls = 'metal lit', container = $('modal')) {
     const button = document.createElement('button');
     button.className = cls;
     button.textContent = label;
     button.onclick = click;
-    $('modal').append(button);
+    container.append(button);
     return button;
   }
   function promote(move) {
@@ -700,7 +700,9 @@
 
   function showTower() {
     modal(t('title'), '<p>' + t('towerIntro') + '</p>' +
-      '<div class="eyebrow">' + t('towerWins', { wins: state.wins, total: rivals.length }) + '</div>', 'map');
+      '<div class="eyebrow">' + t('towerWins', { wins: state.wins, total: rivals.length }) + '</div>' +
+      '<div id="tower-rows"></div>', 'map');
+    const rows = $('tower-rows');
     locale.rivals.forEach((opponent, i) => {
       const locked = i > state.wins;
       const won = i < state.wins;
@@ -710,13 +712,13 @@
       const button = action('', () => {
         if (locked) return;
         openFloor(i);
-      }, 'choice row');
+      }, 'choice row', rows);
       button.disabled = locked;
       button.innerHTML = '<b>' + roman[i] + '</b><span>' + opponent.name + '<small>' + opponent.hall +
         ' · ' + info + '</small></span>' + icon(locked ? 'lock' : won ? 'done' : 'next');
     });
-    action(t('grimmTrial'), startGrimmTrial, 'link');
-    action(t('openLessons'), showLessons, 'link');
+    const trialButton = action(t('grimmTrial'), startGrimmTrial, 'choice row trial-banner', rows);
+    trialButton.insertAdjacentHTML('beforeend', icon('next'));
   }
 
   function showMatchMenu() {

@@ -663,7 +663,28 @@ dialog[open] { animation: reveal .19s ease-out }
   background: linear-gradient(90deg, transparent 80%, #130d09c4), url(assets/tower.png) 50% 50% / cover;
   border-right: 1px solid #765534;
 }
-.map .row { margin-top: .5em; padding-block: .85em }
+#tower-rows {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: .5em;
+  margin-top: .5em;
+}
+#tower-rows .row { padding-block: .85em }
+.trial-banner {
+  isolation: isolate;
+  padding-inline-start: .9em;
+  color: var(--gold);
+  text-shadow: 0 1px 5px #000;
+}
+.trial-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(56%, 8em);
+  z-index: -1;
+  background: url(assets/grimm-trial.jpg) center 46% / cover;
+  mask-image: linear-gradient(90deg, transparent, #000 26%, #000 72%, #0007);
+}
 .finale::before { background-image: url(assets/victory.png) }
 .finale #modal { min-height: 23rem; display: flex; flex-direction: column; justify-content: center }
 .duel { width: 33rem }
