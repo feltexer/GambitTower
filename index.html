@@ -16,7 +16,6 @@
   <script defer src="locales/uk.js"></script>
   <script defer src="bot.js"></script>
   <script defer src="board.js"></script>
-  <script defer src="hall-paint.js"></script>
   <script defer src="arena.js"></script>
   <script defer src="game.js"></script>
 </head>
@@ -87,11 +86,11 @@
     <div class="shadows" aria-hidden="true"></div>
     <div id="dust" aria-hidden="true"></div>
     <div id="moonlit-hall" hidden>
-      <div class="hall-art" aria-hidden="true">
-        <canvas id="hall-architecture" class="hall-room-layer"></canvas>
-        <canvas id="hall-table"></canvas>
-        <canvas id="hall-guardian" class="hall-room-layer"></canvas>
-        <canvas id="hall-objects"></canvas>
+      <div class="hall-effects" aria-hidden="true">
+        <div class="candle-light"></div>
+        <div class="candle-smoke"></div>
+        <div class="skull-eye skull-eye-small"></div>
+        <div class="skull-eye skull-eye-large"></div>
       </div>
       <div class="hall-props" role="group" data-label="hallProps">
         <button id="hall-candles" class="hall-prop" type="button" aria-pressed="false" data-label="hallCandles">

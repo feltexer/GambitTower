@@ -12,45 +12,32 @@
   inset: 0;
   pointer-events: none;
 }
-.hall-art {
+.hall-effects, .hall-props {
   position: absolute;
-  inset: 0;
-  overflow: hidden;
-  z-index: -3;
-  background: #11121d;
-}
-.hall-art canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.hall-art .hall-room-layer {
+  top: 0;
   left: 50%;
-  right: auto;
   width: var(--room-width);
+  height: var(--painting-height);
   transform: translateX(-50%);
 }
-#stage:has(#moonlit-hall:not([hidden])) > .room { visibility: hidden }
-#stage:has(#moonlit-hall:not([hidden])) #dust { opacity: .31 }
+.hall-effects { z-index: 0 }
+.hall-props { z-index: 2 }
 
-.hall-props {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-}
 .hall-prop {
   position: absolute;
-  left: var(--prop-left, 0);
-  top: var(--prop-top, 0);
-  width: var(--prop-width, 0);
-  height: var(--prop-height, 0);
+  left: var(--prop-x);
+  top: var(--prop-y);
+  width: var(--prop-width);
+  height: var(--prop-height);
+  transform: translate(-50%, -50%);
   display: grid;
   place-content: end center;
   pointer-events: auto;
-  border-radius: 20%;
+  border-radius: 30%;
 }
+#hall-candles { --prop-x: 11.4%; --prop-y: 26.5%; --prop-width: 13%; --prop-height: 34% }
+#hall-book { --prop-x: 7%; --prop-y: 52.6%; --prop-width: 12%; --prop-height: 16% }
+#hall-skull { --prop-x: 92.4%; --prop-y: 49%; --prop-width: 12.5%; --prop-height: 20% }
 
 .prop-medallion {
   display: grid;
@@ -64,7 +51,7 @@
   background: radial-gradient(at 25% 15%, #3b2d26ed, #140e0eeb 73%);
   box-shadow: inset 0 0 0 2px #140d09, inset 0 0 0 3px #bb925058, 0 2px 6px #000b;
   color: #ebcb9b;
-  opacity: .66;
+  opacity: .76;
   transition: opacity .16s, color .16s, transform .16s;
 }
 .prop-medallion svg { width: .87em; height: .87em; color: currentColor }
@@ -118,6 +105,61 @@
   border-radius: 0 0 2px 2px;
 }
 
+.candle-light {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 29%;
+  height: 70%;
+  background: radial-gradient(ellipse at 34% 43%, #ffad471c, transparent 63%);
+  transition: opacity .38s, background-color .38s;
+}
+.dimmed .candle-light {
+  background: radial-gradient(ellipse at 33% 44%, #121623f2 4%, #121623c2 35%, transparent 73%);
+  mix-blend-mode: multiply;
+}
+#stage .room { transition: filter .35s ease }
+#stage:has(#moonlit-hall:not([hidden])) #dust { opacity: .46 }
+#stage:has(#moonlit-hall.dimmed) .room { filter: brightness(.86) saturate(.86) }
+.candle-smoke {
+  position: absolute;
+  left: 10%;
+  top: 11%;
+  width: .48rem;
+  height: 2.8rem;
+  background: linear-gradient(transparent, #dbd3b6b2);
+  border-radius: 50%;
+  filter: blur(4px);
+  opacity: 0;
+}
+.dimmed .candle-smoke { animation: snuffed 1.15s ease-out }
+@keyframes snuffed {
+  0% { opacity: 0; transform: translate(-20%,0) scale(.5, .2) }
+  27% { opacity: .53 }
+  100% { opacity: 0; transform: translate(2rem,-5rem) scale(2, 1.2) rotate(25deg) }
+}
+.skull-eye {
+  position: absolute;
+  width: 1.7%;
+  height: 4.7%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(ellipse, #ffe2a0a9, #cd581f94 36%, transparent 70%);
+  mix-blend-mode: screen;
+}
+.skull-eye-small { top: 45.6%; left: 87.6%; width: .9%; height: 3.9% }
+.skull-eye-large { top: 48.5%; left: 90.4% }
+[data-echo] .skull-eye { animation: skull-echo 1.8s ease-in-out }
+[data-echo=moon] .skull-eye {
+  background: radial-gradient(ellipse, #e1fbff, #78c0eea6 33%, transparent 70%);
+}
+@keyframes skull-echo {
+  0%, 100% { opacity: 0 }
+  12%, 41% { opacity: .8 }
+  24%, 57% { opacity: .32 }
+  72% { opacity: .14 }
+}
+
 #hall-note {
   position: absolute;
   left: var(--side);
@@ -159,19 +201,34 @@
 #hall-note-close svg { color: #51341e; width: .85rem }
 #hall-note-close:focus-visible { outline-color: #573018; outline-offset: -2px }
 
-#enemies i > canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 @media (max-aspect-ratio: 7/5), (max-width: 760px) {
-  .prop-medallion { width: 27px; height: 27px }
-  .prop-medallion svg { width: 14px; height: 14px }
-  .prop-label { bottom: 1.8rem }
+  .hall-props {
+    top: clamp(103px, 16%, 158px);
+    left: var(--side);
+    transform: none;
+    width: auto;
+    height: auto;
+    display: flex;
+    gap: .26rem;
+  }
+  .hall-prop {
+    position: relative;
+    top: auto;
+    left: auto;
+    transform: none;
+    width: 44px;
+    height: 44px;
+    place-content: center;
+  }
+  .prop-medallion { width: 36px; height: 36px }
+  .prop-label { bottom: -1.1em }
   #hall-note {
-    top: clamp(148px, 22%, 224px);
+    top: clamp(156px, 24%, 224px);
     left: var(--side);
     width: min(82vw, 290px);
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dimmed .candle-smoke { display: none }
+  [data-echo] .skull-eye { opacity: .65 }
 }
