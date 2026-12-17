@@ -396,7 +396,6 @@
     guardian.setThinking(ragnarThinking);
     const stage = $('stage');
     stage.classList.toggle('learning', learning);
-    stage.classList.toggle('your-turn', !result && !solved && game.turn() === 'w');
     stage.classList.toggle('ragnar-thinking', ragnarThinking);
     $('exercise').hidden = !learning;
     if (learning) {
@@ -908,23 +907,10 @@
 
   function renderPlayerState() {
     let mode = 'waiting';
-    let label = t('playerWaiting');
-    if (result) {
-      mode = result.win ? 'victory' : result.title === 'draw' ? 'draw' : 'defeat';
-      label = t(result.title);
-    } else if (lesson?.solved || trialSolved()) {
-      mode = 'complete';
-      label = t(lesson ? 'correct' : 'trialComplete');
-    } else if (game.turn() === 'w') {
-      mode = game.isCheck() ? 'check' : 'ready';
-      label = t(game.isCheck() ? 'playerCheck' : thinkingHint ? 'searching' : 'yourTurn');
-    } else if (game.isCheck()) {
-      mode = 'opponent-check';
-      label = t('theirCheck');
-    }
-    if (mode === 'ready' && hint?.revealed) label = status(false);
+    if (result?.win) mode = 'victory';
+    else if (lesson?.solved || trialSolved()) mode = 'complete';
+    else if (!result && game.turn() === 'w') mode = game.isCheck() ? 'check' : 'ready';
     $('player-card').dataset.playerState = mode;
-    if ($('player-state').textContent !== label) $('player-state').textContent = label;
   }
 
   function renderMaterialGuide() {

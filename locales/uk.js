@@ -78,8 +78,6 @@ window.towerLocales.uk = {
     "captureHistory": "Взяті фігури й ходи партії",
     "capturedShort": "Взято {count}",
     "captureDetails": "Відкрити запис партії",
-    "playerWaiting": "Суперник думає…",
-    "playerCheck": "Шах! Ваш хід",
     "pieceValue": "{piece}: {points}",
     "notationGuide": "Довідка з нотації",
     "moveHistory": "Перемістити вікно (клавіші зі стрілками)",

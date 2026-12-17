@@ -79,8 +79,6 @@ window.towerLocales.en = {
     "captureHistory": "Captured pieces and moves",
     "capturedShort": "Taken {count}",
     "captureDetails": "Open move history",
-    "playerWaiting": "Opponent is thinking…",
-    "playerCheck": "Check! Your move",
     "pieceValue": "{piece}: {points}",
     "notationGuide": "Notation guide",
     "moveHistory": "Move window (arrow keys)",
