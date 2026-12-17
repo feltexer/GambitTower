@@ -7,7 +7,7 @@
   overflow: hidden;
   white-space: nowrap;
 }
-#moonlit-hall {
+#hall-scene {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -45,7 +45,6 @@
 }
 #hall-candles { --prop-x: 11.4%; --prop-y: 26.5%; --prop-width: 13%; --prop-height: 34% }
 #hall-book { --prop-x: 7%; --prop-y: 52.6%; --prop-width: 12%; --prop-height: 16% }
-#hall-book[aria-expanded=true] { --prop-y: 47.5%; --prop-height: 23.8% }
 #hall-skull { --prop-x: 92.4%; --prop-y: 49%; --prop-width: 12.5%; --prop-height: 20% }
 
 .hall-prop:focus-visible {
@@ -59,15 +58,50 @@
   width: 29%;
   height: 70%;
   background: radial-gradient(ellipse at 34% 43%, #ffad471c, transparent 63%);
-  transition: opacity .38s, background-color .38s;
+  transition: opacity .24s ease;
 }
-.dimmed .candle-light {
-  background: radial-gradient(ellipse at 33% 44%, #121623f2 4%, #121623c2 35%, transparent 73%);
-  mix-blend-mode: multiply;
+.dimmed .candle-light { opacity: 0 }
+#stage:has(#hall-scene:not([hidden])) #dust { opacity: .46 }
+
+/* Cool the candlelit parts of the painting and the extended tabletop. */
+#stage:has(#hall-scene:not([hidden])) :is(#painting, .painting-table)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  filter: saturate(.24) brightness(.70);
+  opacity: 0;
+  transition: opacity .24s ease;
 }
-#stage .room { transition: filter .35s ease }
-#stage:has(#moonlit-hall:not([hidden])) #dust { opacity: .46 }
-#stage:has(#moonlit-hall.dimmed) .room { filter: brightness(.86) saturate(.86) }
+#painting::before {
+  mask-image:
+    radial-gradient(ellipse 13% 38% at 9.5% 25%, #000 55%, transparent 100%),
+    radial-gradient(ellipse 22% 26% at 14% 64%, #000 35%, transparent 100%),
+    radial-gradient(ellipse 20% 27% at 88% 64%, #000 35%, transparent 100%);
+  mask-size: 100% var(--painting-height);
+  mask-position: center var(--hall-panorama-top, 0px);
+  mask-repeat: no-repeat;
+}
+.painting-table::before {
+  mask-image:
+    radial-gradient(ellipse 23% 60% at 14% 24%, #000 35%, transparent 100%),
+    radial-gradient(ellipse 22% 62% at 88% 24%, #000 35%, transparent 100%);
+}
+#stage:has(#hall-scene.dimmed) :is(#painting, .painting-table)::before { opacity: 1 }
+
+#stage:has(#hall-scene:not([hidden])) #surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at left 28%, #ffc17d2b, transparent 53%),
+    radial-gradient(ellipse at right 32%, #ffad6121, transparent 49%);
+  transition: opacity .24s ease;
+}
+#stage:has(#hall-scene.dimmed) #surface::after { opacity: 0 }
+
 .candle-smoke {
   position: absolute;
   left: 10%;
@@ -108,10 +142,11 @@
   72% { opacity: .14 }
 }
 
+/* The note follows Chip's block through the desktop and mobile layouts. */
 #hall-note {
   position: absolute;
-  left: var(--side);
-  top: 58%;
+  left: 0;
+  bottom: calc(100% + clamp(24px, 2.8vh, 38px));
   z-index: 2;
   width: min(22vw, 375px);
   padding: 1.15rem 1.3rem .9rem;
@@ -122,13 +157,13 @@
     radial-gradient(ellipse at 35% 20%, #f4d9a1, #d6aa73 92%);
   box-shadow: inset 2px 0 #744928, inset 0 -3px #9a6a44, 2px 6px 17px #060403a9;
   color: #3a241b;
-  pointer-events: auto;
-  transform-origin: left center;
-  animation: folio-open .21s ease-out forwards;
+  text-align: left;
+  text-shadow: none;
+  animation: folio-open .21s ease-out;
 }
 @keyframes folio-open {
-  from { opacity: .15; transform: perspective(580px) rotateY(-27deg) }
-  to { opacity: 1; transform: perspective(580px) rotateY(0) }
+  from { opacity: .15; transform: translateY(-.35rem) }
+  to { opacity: 1; transform: translateY(0) }
 }
 #hall-note-title {
   color: #43261b;
@@ -151,27 +186,19 @@
 
 /* Fit the illustrated props on narrow screens so their hit areas stay on the props. */
 @media (max-aspect-ratio: 7/5), (max-width: 640px) {
-  #stage:has(#moonlit-hall:not([hidden])) {
+  #stage:has(#hall-scene:not([hidden])) {
     --room-width: 104%;
     --painting-height: clamp(32%, 64vw, 64%);
     --hall-panorama-top: clamp(43px, 8vh, 85px);
   }
-  #stage:has(#moonlit-hall:not([hidden])) #painting {
-    background-position: center var(--hall-panorama-top);
-  }
-  #stage:has(#moonlit-hall:not([hidden])) #painting::after {
-    top: calc(var(--hall-panorama-top) + var(--painting-height) * .54);
-    background-size: 100% 216%;
-    background-position: center bottom;
-    mask-image: linear-gradient(transparent, black 44%);
+  #stage:has(#hall-scene:not([hidden])) #painting {
+    --table-top: calc(var(--hall-panorama-top) + var(--painting-height) * .54);
+    --table-scale: 216%;
+    --table-fade: 44%;
   }
 }
 @media (max-aspect-ratio: 7/5), (max-width: 760px) {
-  #hall-note {
-    top: clamp(156px, 24%, 224px);
-    left: var(--side);
-    width: min(82vw, 290px);
-  }
+  #hall-note { width: min(82vw, 290px) }
 }
 @media (prefers-reduced-motion: reduce) {
   .dimmed .candle-smoke { display: none }

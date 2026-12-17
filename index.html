@@ -90,13 +90,13 @@
 
   <main id="stage" hidden>
     <div class="room" aria-hidden="true">
-      <div id="painting"></div>
+      <div id="painting"><div class="painting-table"></div></div>
       <canvas id="hall-motion"></canvas>
       <canvas id="guardian-motion"></canvas>
     </div>
     <div class="shadows" aria-hidden="true"></div>
     <div id="dust" aria-hidden="true"></div>
-    <div id="moonlit-hall" hidden>
+    <div id="hall-scene" hidden>
       <div class="hall-effects" aria-hidden="true">
         <div class="candle-light"></div>
         <div class="candle-smoke"></div>
@@ -108,11 +108,6 @@
         <button id="hall-book" class="hall-prop" type="button" aria-controls="hall-note" aria-expanded="false" data-label="hallBook"></button>
         <button id="hall-skull" class="hall-prop" type="button" data-label="hallSkull"></button>
       </div>
-      <aside id="hall-note" aria-labelledby="hall-note-title" hidden>
-        <button id="hall-note-close" type="button" data-label="close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
-        <h2 id="hall-note-title" data-text="hallNoteTitle">Notes from the night watch</h2>
-        <p data-text="hallNote">I keep a candle lit by the door. In darkness the old skull remembers the moon.</p>
-      </aside>
       <p class="visually-hidden" id="hall-feedback" role="status"></p>
     </div>
     <header>
@@ -152,7 +147,12 @@
       <canvas id="hint-arrow" aria-hidden="true" hidden></canvas>
     </div>
 
-    <aside class="player">
+    <div class="player">
+      <aside id="hall-note" aria-labelledby="hall-note-title" hidden>
+        <button id="hall-note-close" type="button" data-label="close"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        <h2 id="hall-note-title" data-text="hallNoteTitle">Notes from the night watch</h2>
+        <p data-text="hallNote">I keep a candle lit by the door. In darkness the old skull remembers the moon.</p>
+      </aside>
       <div class="portrait"><img id="chip-portrait" alt="Chip the Chihuahua in a red cloak" src="assets/chip.png"></div>
       <div>
         <strong data-text="chip">Chip</strong>
@@ -166,7 +166,7 @@
           </div>
         </div>
       </div>
-    </aside>
+    </div>
     <div id="actions">
       <div id="black-capture-slot" class="capture-slot">
         <div id="b-captures" class="capture-row" hidden>
