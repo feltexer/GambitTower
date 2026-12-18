@@ -54,14 +54,13 @@
       return fade;
     });
 
-    return (ctx, image, angle, x = 0, y = 0, detail) => {
+    return (ctx, image, angle, x = 0, y = 0) => {
       ink.clearRect(0, 0, width, height);
       ink.save();
       ink.translate(pivotX - left + x, pivotY - top + y);
       ink.rotate(angle);
       ink.translate(-pivotX, -pivotY);
       ink.drawImage(image, 0, 0);
-      detail?.(ink);
       ink.restore();
       ink.globalCompositeOperation = 'destination-in';
       for (const mask of masks) {
@@ -282,67 +281,69 @@
   window.createTavernMotion = function createTavernMotion(canvas) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return { show() {}, react() {} };
+    const tableLight = document.getElementById('tavern-table-light');
+    const [tableDim, tableGlow] = tableLight.children;
 
     const flowMargin = 18;
-    const hearthLeft = 92, hearthTop = 198;
+    const hearthX = 134, hearthY = 225;
     const hearth = document.createElement('canvas');
-    hearth.width = 260;
-    hearth.height = 255;
-    const hearthOutline = new Path2D('M179 223 Q220 204 250 220 Q266 237 267 278' +
-      'Q274 315 288 346 Q295 371 291 407 Q268 423 237 418' +
-      'L193 417 Q171 406 172 379 Q166 365 172 345 Q154 323 166 294 Q171 255 179 223Z');
-    const coals = new Image();
-    const fire = new Image();
-    const plumes = [
-      { x: 188, y: 400, width: 73, height: 130, period: .61, phase: .13, drift: -9 },
-      { x: 232, y: 391, width: 102, height: 183, period: .54, phase: .62, drift: 9 },
-      { x: 210, y: 394, width: 94, height: 171, period: .48, phase: .34, drift: -6 },
-      { x: 254, y: 409, width: 83, height: 133, period: .72, phase: .88, drift: 7 }
+    hearth.width = 180;
+    hearth.height = 225;
+    const hearthInk = hearth.getContext('2d');
+    hearthInk.translate(-hearthX, -hearthY);
+    // Hot seams around the logs and below the iron grate, in painting coordinates.
+    const coalSeams = [
+      { x: 182, y: 408, width: 22, height: 11, delay: .82 },
+      { x: 218, y: 420, width: 31, height: 12, delay: .34 },
+      { x: 245, y: 393, width: 20, height: 15, delay: .1 },
+      { x: 256, y: 426, width: 29, height: 12, delay: .51 },
+      { x: 278, y: 414, width: 20, height: 11, delay: 1 }
     ];
+    const spill = document.createElement('canvas');
+    spill.width = 390;
+    spill.height = 340;
+    const spillInk = spill.getContext('2d');
+    spillInk.scale(.5, .5);
+    glow(spillInk, 216, 347, 274, 211, '#ff873b', .42);
+    glow(spillInk, 228, 419, 122, 79, '#ffa54a', .25);
+    glow(spillInk, 397, 406, 167, 130, '#f08038', .13);
+    glow(spillInk, 403, 493, 205, 137, '#e67f36', .16);
+    glow(spillInk, 619, 361, 146, 132, '#e17634', .12);
+
     const vapor = flowingPatch(388, 250, 96, 123, 7,
       'M411 357 C420 340 409 330 410 308 C407 287 422 277 445 266' +
       'Q457 266 453 280 C431 290 418 302 427 316' +
       'Q436 327 453 334 Q474 343 463 358 Q453 368 434 370 L405 369Z'
     );
+    // Keep the steam's blurred strokes on a small surface.
+    const steamX = 365, steamY = 214;
+    const steam = document.createElement('canvas');
+    steam.width = 139;
+    steam.height = 179;
+    const steamInk = steam.getContext('2d');
+    steamInk.translate(-steamX, -steamY);
 
-    const keeperX = 509, keeperY = 18, keeperWidth = 768, keeperHeight = 414;
-    const keeper = flowingPatch(keeperX, keeperY, keeperWidth, keeperHeight, 11,
-      'M803 38 Q884 23 950 64 Q1005 91 995 146 Q992 180 977 210' +
-      'Q1017 229 1083 231 Q1175 248 1229 328 L1261 413' +
-      'Q1102 431 892 421 L530 423 Q536 346 617 281' +
-      'Q666 234 723 224 Q686 196 709 145 Q713 103 757 82Z',
-      6
+    const shouldersY = 251;
+    const shoulders = flowingPatch(604, shouldersY, 574, 146, 6,
+      'M628 339 Q659 291 707 274 Q731 265 750 280 L781 309' +
+      'Q769 338 750 367 Q705 341 650 357Z' +
+      'M1024 271 Q1066 264 1108 295 Q1140 319 1154 343' +
+      'Q1129 341 1097 357 L1045 372 Q1032 330 1024 271Z', 5
     );
-    const portrait = document.createElement('canvas');
-    const portraitX = keeperX - flowMargin;
-    portrait.width = keeperWidth + 2 * flowMargin;
-    portrait.height = keeperY + keeperHeight + 8;
-    const face = portrait.getContext('2d');
-    face.translate(-portraitX, 0);
-    const head = paintedPatch(669, 5, 394, 311, 875, 270);
-    const handle = paintedPatch(1309, 337, 112, 90, 1363, 399);
     // Eye corners and the vertical Bézier controls of the open and closed upper lids.
     const eyes = [
       { x: 838.8, y: 170.8, right: 874.5, end: 160.8, upper: [152.2, 154.6], closed: [171.4, 168.1] },
       { x: 898.4, y: 153.6, right: 926.4, end: 144.6, upper: [139.6, 139.5], closed: [154.2, 150.5] }
     ];
-    const embers = Array.from({ length: 16 }, (_, i) => ({
-      phase: i / 16,
-      x: 183 + Math.random() * 77,
-      y: 370 + Math.random() * 40,
-      drift: -25 + Math.random() * 51,
-      rise: 85 + Math.random() * 116,
-      period: 1.25 + Math.random() * 2.2,
-      size: .55 + Math.random() * 1.15
-    }));
-    const frames = sceneFrames(paint, .016);
+    const bell = new Image();
+    const frames = sceneFrames(paint, .03);
     let image, start, eyelids;
-    let fireReady = false;
     let blinkAt = 2.3;
     let rangAt = -Infinity, stirredAt = -Infinity;
 
     function show(visible) {
       canvas.hidden = !visible;
+      tableLight.hidden = !visible;
       frames.setVisible(visible);
       if (!visible) {
         start = undefined;
@@ -354,26 +355,7 @@
       image = new Image();
       image.addEventListener('load', frames.repaint, { once: true });
       image.src = 'assets/tavern.png';
-      coals.addEventListener('load', prepareHearth, { once: true });
-      fire.addEventListener('load', prepareHearth, { once: true });
-      coals.src = 'assets/tavern-coals.png';
-      fire.src = 'assets/tavern-flames.png';
-    }
-
-    function prepareHearth() {
-      if (fireReady || !coals.complete || !fire.complete || !coals.naturalWidth || !fire.naturalWidth) return;
-      const ink = hearth.getContext('2d');
-      if (!ink) return;
-      // Feather the new interior into the existing stonework and grate.
-      ink.save();
-      ink.translate(-hearthLeft, -hearthTop);
-      ink.filter = 'blur(7px)';
-      ink.fill(hearthOutline);
-      ink.restore();
-      ink.globalCompositeOperation = 'source-in';
-      ink.drawImage(coals, 0, 0);
-      fireReady = true;
-      frames.repaint();
+      bell.src = 'assets/tavern-bell.png';
     }
 
     function flowingPatch(left, top, width, height, feather, outline, strip = 3) {
@@ -388,13 +370,14 @@
       mask.fill(new Path2D(outline));
 
       // Resample adjacent strips of the painting so the motion leaves no gaps.
-      return (offset, source = image, sourceX = left, sourceY = top) => {
+      return offset => {
+        ink.clearRect(0, 0, width, height);
         let [drift, sourceTop] = offset(0);
         for (let row = 0; row < height; row += strip) {
           const [nextDrift, sourceBottom] = offset(row + strip);
           const shear = (nextDrift - drift) / strip;
           ink.setTransform(1, 0, shear, 1, drift - shear * row, 0);
-          ink.drawImage(source, sourceX - flowMargin, sourceY + sourceTop,
+          ink.drawImage(image, left - flowMargin, top + sourceTop,
             width + 2 * flowMargin, sourceBottom - sourceTop, -flowMargin, row, width + 2 * flowMargin, strip);
           drift = nextDrift;
           sourceTop = sourceBottom;
@@ -407,65 +390,38 @@
       };
     }
 
-    function drawFlames(time) {
-      const frameWidth = fire.naturalWidth / 4;
-      const frameHeight = fire.naturalHeight;
-      let light = 0;
-      ctx.globalAlpha = .46;
-      ctx.drawImage(fire, frameWidth, 0, frameWidth, frameHeight, 169, 343, 113, 77);
-      // A tongue grows upward around its fixed ignition point, then fades as the hot gas rises.
-      for (const [index, plume] of plumes.entries()) {
-        const cycle = time / plume.period + plume.phase;
-        const generation = Math.floor(cycle);
-        const age = cycle - generation;
-        const frame = (generation + index) % 4;
-        const heat = smoothstep(age / .22) * (1 - smoothstep((age - .56) / .44));
-        const height = plume.height * (.44 + .56 * smoothstep(age));
-        const width = plume.width * (1.06 - .24 * age);
-        const lean = plume.drift * (.2 + age);
-        light += heat * height / 580;
-        ctx.save();
-        ctx.translate(plume.x, plume.y);
-        ctx.transform(1, 0, -lean / height, 1, 0, 0);
-        ctx.globalAlpha = heat * .94;
-        ctx.drawImage(fire, frame * frameWidth, 0, frameWidth, frameHeight, -width / 2, -height, width, height);
-        ctx.restore();
-      }
-      return light;
+    function hearthHeat(time) {
+      return .5 + .32 * Math.sin(time * 1.75) + .18 * Math.sin(time * 2.64 + .7);
     }
 
-    function drawHearth(time, still) {
-      if (fireReady) ctx.drawImage(hearth, hearthLeft, hearthTop);
+    function drawHearth(time) {
+      const heat = hearthHeat(time);
+      const light = hearthHeat(time - .16);
+      // Relight the original pixels in place so the flames, iron and stone stay registered.
+      hearthInk.globalCompositeOperation = 'source-over';
+      hearthInk.drawImage(image, hearthX, hearthY, hearth.width, hearth.height,
+        hearthX, hearthY, hearth.width, hearth.height);
+      hearthInk.globalCompositeOperation = 'multiply';
+      glow(hearthInk, 225, 412, 79, 35, '#633924', .72 - heat * .58);
+      hearthInk.globalCompositeOperation = 'color-dodge';
+      for (const { x, y, width, height, delay } of coalSeams) {
+        const pulse = hearthHeat(time - delay);
+        glow(hearthInk, x, y, width, height, '#de9a4c', .07 + pulse ** 1.45 * .88);
+      }
+      glow(hearthInk, 220, 334, 76, 96, '#c67c35', .04 + light * .33);
+      ctx.drawImage(hearth, hearthX, hearthY);
+
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
-      const light = fireReady ? drawFlames(time) : .48;
-      glow(ctx, 212, 325, 218, 179, '#f56a20', .065 + light * .16);
-      glow(ctx, 225, 355, 90, 84, '#ffac4d', .065 + light * .13);
-      glow(ctx, 225, 527, 220, 91, '#ff9b3b', .07 + light * .16);
-      glow(ctx, 418, 421, 76, 80, '#e9873c', .024 + light * .053);
-      glow(ctx, 637, 362, 107, 123, '#e17634', .028 + light * .069);
-      for (const [x, y, span] of [[167, 415, 32], [214, 430, 42], [269, 424, 33]]) {
-        glow(ctx, x, y, span, 14, '#ff611b', .16 + .10 * Math.sin(time * 6 + x) + light * .12);
-      }
-      ctx.lineCap = 'round';
-      for (const ember of still ? [] : embers) {
-        const age = (time / ember.period + ember.phase) % 1;
-        const x = ember.x + age * (ember.drift + 6 * Math.sin(age * 7 + ember.phase * 10));
-        const speed = 1.4 - .8 * age;
-        const y = ember.y - ember.rise * age * (1.4 - .4 * age);
-        ctx.globalAlpha = smoothstep(age / .09) * (1 - age) ** 2;
-        ctx.strokeStyle = '#ff9f3f';
-        ctx.lineWidth = ember.size;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x - ember.drift * .026, y + ember.rise / ember.period * speed * .026);
-        ctx.stroke();
-        ctx.fillStyle = '#ffdf9a';
-        ctx.beginPath();
-        ctx.arc(x, y, ember.size * .47, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.globalAlpha = .15 + light * .83;
+      ctx.drawImage(spill, 0, 0, spill.width * 2, spill.height * 2);
       ctx.restore();
+
+      // Relight the visible wood, including the stretched foreground under the board.
+      const flutter = .06 * Math.sin(time * 8.9) + .035 * Math.sin(time * 13.7 + .9);
+      const reflection = smoothstep(light + flutter);
+      tableDim.style.opacity = (.05 + (1 - reflection) * .66).toFixed(3);
+      tableGlow.style.opacity = (.05 + reflection * .74).toFixed(3);
     }
 
     function drawSteam(time, stirAge) {
@@ -476,8 +432,9 @@
         const lift = 9 * Math.sin(time * 2.2 + row * .048);
         return [rise * (drift + stirred * 12), row + rise * (lift + stirred * 9)];
       });
-      ctx.save();
-      ctx.lineCap = 'round';
+      steamInk.clearRect(steamX, steamY, steam.width, steam.height);
+      steamInk.save();
+      steamInk.lineCap = 'round';
       for (let i = 0; i < 3; i++) {
         const cycle = (time / (2.8 + i * .37) + i / 3) % 1;
         const top = 359 - cycle * 112 - stirred * 20;
@@ -485,25 +442,26 @@
         const x = 431 + (i - 1) * 7;
         const drift = Math.sin(time * 1.66 + i * 1.8) * (8 + 7 * cycle);
         const alpha = Math.sin(Math.PI * cycle) ** 2 * (.15 + stirred * .16);
-        const mist = ctx.createLinearGradient(0, bottom, 0, top);
+        const mist = steamInk.createLinearGradient(0, bottom, 0, top);
         mist.addColorStop(0, '#fce4c200');
         mist.addColorStop(.31, '#fce4c2b0');
         mist.addColorStop(.74, '#eedad064');
         mist.addColorStop(1, '#eedad000');
-        ctx.beginPath();
-        ctx.moveTo(x, bottom);
-        ctx.bezierCurveTo(x + 18 + drift, bottom - 10, x - 19 + drift, top + 15, x + drift * 1.6, top);
-        ctx.strokeStyle = mist;
-        ctx.globalAlpha = alpha;
-        ctx.lineWidth = 10 + cycle * 8;
-        ctx.filter = 'blur(3px)';
-        ctx.stroke();
-        ctx.globalAlpha = alpha * .65;
-        ctx.lineWidth = 3 + cycle * 4;
-        ctx.filter = 'blur(1px)';
-        ctx.stroke();
+        steamInk.beginPath();
+        steamInk.moveTo(x, bottom);
+        steamInk.bezierCurveTo(x + 18 + drift, bottom - 10, x - 19 + drift, top + 15, x + drift * 1.6, top);
+        steamInk.strokeStyle = mist;
+        steamInk.globalAlpha = alpha;
+        steamInk.lineWidth = 10 + cycle * 8;
+        steamInk.filter = 'blur(3px)';
+        steamInk.stroke();
+        steamInk.globalAlpha = alpha * .65;
+        steamInk.lineWidth = 3 + cycle * 4;
+        steamInk.filter = 'blur(1px)';
+        steamInk.stroke();
       }
-      ctx.restore();
+      steamInk.restore();
+      ctx.drawImage(steam, steamX, steamY);
     }
 
     function makeEyelid(eye) {
@@ -558,30 +516,23 @@
       return progress * progress * (3 - 2 * progress);
     }
 
-    function drawKeeper(time, ringAge) {
+    function drawKeeper(time) {
       const breath = Math.sin(time * 1.55);
       const sway = Math.sin(time * .92);
-      const nod = smoothstep((ringAge - .07) / .22) * (1 - smoothstep((ringAge - .31) / .52));
       if (time > blinkAt + .235) blinkAt = time + 2.5 + Math.random() * 3.5;
       const blinkAge = time - blinkAt;
-      face.drawImage(image, portraitX, 0, portrait.width, portrait.height,
-        portraitX, 0, portrait.width, portrait.height);
       eyelids ??= eyes.map(makeEyelid);
-      // Move the face and eyelids together about the neck during the greeting.
-      head(face, image, .006 * sway + .033 * nod, .55 * sway - 1.6 * nod,
-        .45 * breath + 4.2 * nod, ink => {
-          for (const [index, lid] of eyelids.entries()) {
-            const amount = blinkAmount(blinkAge - index * .008);
-            if (amount > 0) lid(ink, amount);
-          }
-        });
+      for (const [index, lid] of eyelids.entries()) {
+        const amount = blinkAmount(blinkAge - index * .008);
+        if (amount > 0) lid(ctx, amount);
+      }
 
-      // Breathing stays in the shoulders and fades out at the collar and table.
-      keeper(row => {
-        const y = keeperY + row;
-        const shoulders = smoothstep((y - 263) / 52) * (1 - smoothstep((y - 330) / 89));
-        return [shoulders * .65 * sway, row + shoulders * 1.45 * breath];
-      }, portrait, keeperX - portraitX, keeperY);
+      // Move the folds within the shirt and keep the rim-lit silhouette registered.
+      shoulders(row => {
+        const y = shouldersY + row;
+        const amount = smoothstep((y - 263) / 52) * (1 - smoothstep((y - 330) / 66));
+        return [amount * .65 * sway, row + amount * 1.45 * breath];
+      });
     }
 
     function paint(stamp, still) {
@@ -590,20 +541,21 @@
         canvas.width = image.naturalWidth;
         canvas.height = image.naturalHeight;
       }
-      ctx.clearRect(0, 0, 1475, 692);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (still) {
-        drawHearth(.22, true);
+        drawHearth(.22);
         return false;
       }
 
       start ??= stamp;
       const time = stamp - start;
-      const ringAge = Math.max(0, stamp - rangAt);
-      drawKeeper(time, ringAge);
+      drawKeeper(time);
       drawSteam(time, Math.max(0, stamp - stirredAt));
-      drawHearth(time, false);
-      if (ringAge < .93) {
-        handle(ctx, image, .075 * Math.sin(ringAge * 41) * Math.exp(-5.3 * ringAge));
+      drawHearth(time);
+      // The atlas contains only the moving hoop and the strip of wall it reveals.
+      const bellFrame = Math.floor((stamp - rangAt) * 30);
+      if (bellFrame > 0 && bellFrame < 24 && bell.complete && bell.naturalWidth) {
+        ctx.drawImage(bell, (bellFrame % 6) * 87, Math.floor(bellFrame / 6) * 67, 87, 67, 1322, 342, 87, 67);
       }
       return true;
     }
@@ -612,9 +564,10 @@
       show,
       react(prop) {
         const time = performance.now() / 1000;
-        if (prop === 'bell') rangAt = time;
-        else stirredAt = time;
-        frames.repaint();
+        if (prop === 'bell') {
+          rangAt = time;
+          if (start !== undefined) blinkAt = time - start + .1;
+        } else stirredAt = time;
       }
     };
   };
