@@ -272,6 +272,9 @@
     radial-gradient(ellipse 29% 42% at 45% 15%, #bb814cd9, #ad613254 63%, transparent),
     radial-gradient(ellipse 49% 58% at 37% 39%, #a962378c, transparent);
 }
+/* Keep the flat board on its own compositing layer during room animations. */
+.friend-match #board.flat { will-change: transform }
+
 .friend-match #surface::after {
   content: "";
   position: absolute;
@@ -280,12 +283,6 @@
   pointer-events: none;
   background: radial-gradient(ellipse at 0% 19%, #ffbc6954, transparent 56%);
   opacity: .63;
-  animation: tavern-reflection 3.8s ease-in-out infinite alternate;
-}
-@keyframes tavern-reflection {
-  0%, 71% { opacity: .38 }
-  27%, 100% { opacity: .83 }
-  44% { opacity: .57 }
 }
 #tavern-scene .hall-prop { cursor: pointer; min-width: 44px; min-height: 44px }
 #tavern-mug { --prop-x: 23.1%; --prop-y: 51.6%; --prop-width: 12.3%; --prop-height: 20.3% }
@@ -377,9 +374,9 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
     --painting-height: calc(var(--room-width) / 2);
     --hall-panorama-top: 0px;
     --tavern-board-width: min(90vw, max(45dvh, 244px), 580px);
-    --tavern-speech-size: clamp(14px, 1.94dvh, 20px);
-    /* Reserve the height of the speaker and three lines of dialogue. */
-    --tavern-speech-height: calc(7.1 * var(--tavern-speech-size) + 8px);
+    --tavern-speech-size: clamp(14px, min(5vw, 1.94dvh), 20px);
+    /* Reserve room for a four-line reply so the board stays in place. */
+    --tavern-speech-height: calc(8 * var(--tavern-speech-size) + 8px);
     height: auto;
     min-height: 100dvh;
     grid-template:
@@ -446,6 +443,5 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
   .friend-match #actions > button { width: auto }
 }
 @media (prefers-reduced-motion: reduce) {
-  .friend-match #surface::after { animation: none }
   [data-mug] .cider-fx::before, [data-bell] .bell-fx i:first-child { opacity: .65 }
 }
