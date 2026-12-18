@@ -28,6 +28,11 @@
   height: var(--painting-height);
   pointer-events: none;
 }
+#tavern-motion > div {
+  position: absolute;
+  inset: 0;
+}
+#tavern-motion canvas { position: absolute }
 .live-props .candle-smoke, .live-props .skull-eye { display: none }
 .hall-effects { z-index: 0 }
 .hall-props { z-index: 2 }

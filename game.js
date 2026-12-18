@@ -407,7 +407,7 @@
     save();
     if (!result && game.turn() === 'w') lastReply = played.length;
     const contact = render(animate);
-    if (duo()) turnBoard(animate ? contact + .45 : 0);
+    if (duo()) turnBoard(animate ? contact : 0);
     if (!result) startOpponent();
     else if (animate && result.win && rivals[enemy()] === 'stag' && !reducedMotion.matches) {
       // Let the final portrait settle before the result covers it.
