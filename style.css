@@ -272,7 +272,7 @@ header button { pointer-events: auto }
 .portrait::before { top: -7px }
 .portrait img { border-radius: 50%; width: 100%; height: 100%; object-fit: cover; border: 1px solid #e8ba6a }
 /* In a friend game the portrait shows the king of the colour at the bottom of the board. */
-.friend-match .portrait { background: radial-gradient(circle at 50% 42%, #5b3e29, #24150e 58%, #140c08) }
+.tavern-match .portrait { background: radial-gradient(circle at 50% 42%, #5b3e29, #24150e 58%, #140c08) }
 #side-portrait { position: absolute; inset: 13%; width: auto; aspect-ratio: auto; filter: drop-shadow(0 2px 2px #000c) }
 #side-portrait.bk { filter: brightness(1.14) saturate(.8) drop-shadow(0 -1px 1px #b4ccefaa) drop-shadow(0 2px 2px #000c) }
 .capture-row, .capture-pieces { display: flex; align-items: center; flex-wrap: wrap; gap: 5px }
@@ -730,13 +730,28 @@ dialog[open] { animation: reveal .19s ease-out }
 .finale #modal { min-height: 23rem; display: flex; flex-direction: column; justify-content: center }
 .duel { width: 33rem }
 .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: .42rem }
-#enemies button { font-size: .91em; padding: 3px 3px .43rem }
+#enemies { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+#enemies button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: .91em;
+  padding: 3px 3px .43rem;
+  overflow-wrap: anywhere;
+}
 #enemies i {
   display: block;
+  width: 100%;
   aspect-ratio: 1.28;
   background-position: center 13%;
   background-size: 390% auto;
   margin-bottom: .45em;
+}
+#enemies [data-enemy=rowan] i {
+  background-color: #140d0a;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
 }
 #sample { margin: 1em auto 0; min-height: 2.6em }
 #modal #sample { margin-bottom: 0 }
@@ -1009,6 +1024,8 @@ dialog[open] { animation: reveal .19s ease-out }
   #promotions .choice { font-size: .8em }
 }
 @media (max-width: 390px) {
+  #enemies { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #enemies i { height: clamp(40px, 6dvh, 52px) }
   #tower img { height: 42px }
   #tower { gap: .25em }
   #actions #hint svg, .player small { display: none }
