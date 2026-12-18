@@ -100,7 +100,7 @@ window.createBoard = function createBoard(onSquare) {
         ratio, 0, 0, 0, -inset / h, ratio, 0, (ratio - 1) / h, 0, 0, 1, 0, inset, 0, 0, 1
       ].join(',') + ')';
     }
-    for (const [sq, node] of figures) place(node, sq);
+    placeFigures(figures);
     paintHintArrow();
   }
 
@@ -110,19 +110,24 @@ window.createBoard = function createBoard(onSquare) {
     project();
   }
 
-  function place(node, sq) {
+  function placeFigures(entries) {
     const area = box.getBoundingClientRect();
-    const cell = cells.get(sq).getBoundingClientRect();
     const flat = box.classList.contains('flat');
-    // Count rows from the near edge so that a turned board keeps its depth.
-    const row = orientation === 'w' ? Number(sq[1]) : 9 - Number(sq[1]);
-    const heightRatio = 1.29 - .14 * (8 - row) / 7;
-    const size = flat ? Math.min(cell.width, cell.height) * .86 : Math.min(cell.width * .97, cell.height * heightRatio);
-    const base = flat ? .93 : .86;
-    node.style.left = (cell.left + cell.width / 2 - area.left) + 'px';
-    node.style.top = (cell.top + cell.height * base - area.top) + 'px';
-    node.style.width = size + 'px';
-    node.style.zIndex = 9 - row;
+    // Measure all the squares before writing figure positions.
+    const positions = Array.from(entries, ([sq, node]) => ({
+      sq, node, cell: cells.get(sq).getBoundingClientRect()
+    }));
+    for (const { sq, node, cell } of positions) {
+      // Count rows from the near edge so that a turned board keeps its depth.
+      const row = orientation === 'w' ? Number(sq[1]) : 9 - Number(sq[1]);
+      const heightRatio = 1.29 - .14 * (8 - row) / 7;
+      const size = flat ? Math.min(cell.width, cell.height) * .86 : Math.min(cell.width * .97, cell.height * heightRatio);
+      const base = flat ? .93 : .86;
+      node.style.left = (cell.left + cell.width / 2 - area.left) + 'px';
+      node.style.top = (cell.top + cell.height * base - area.top) + 'px';
+      node.style.width = size + 'px';
+      node.style.setProperty('--depth', 9 - row);
+    }
   }
 
   function orient(color) {
@@ -159,14 +164,14 @@ window.createBoard = function createBoard(onSquare) {
       orient(color);
       return Promise.resolve();
     }
-    const fadeOut = 170, fadeIn = 240;
+    const fadeOut = 100, fadeIn = 140;
     return new Promise(resolve => {
       finishTurn = resolve;
       fade = box.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .985 }],
         { duration: fadeOut, easing: 'ease-in', fill: 'forwards' });
       fadeTimer = setTimeout(() => {
-        orient(color);
         fade.cancel();
+        orient(color);
         fade = box.animate([{ opacity: 0, scale: .985 }, { opacity: 1, scale: 1 }], { duration: fadeIn, easing: 'ease-out' });
         fadeTimer = setTimeout(stopFade, fadeIn);
       }, fadeOut);
@@ -238,7 +243,7 @@ window.createBoard = function createBoard(onSquare) {
     box.classList.toggle('has-selection', Boolean(selected));
     const checked = game.isCheck() ? game.turn() : null;
     const origin = animate && figures.get(animate.from)?.getBoundingClientRect();
-    let contactDelay = 0;
+    const added = [];
     for (const [sq, cell] of cells) {
       const man = game.get(sq);
       const legal = options.find(move => move.to === sq);
@@ -275,34 +280,41 @@ window.createBoard = function createBoard(onSquare) {
         node.append(sprite);
         layer.append(node);
         figures.set(sq, node);
-        place(node, sq);
+        added.push([sq, node]);
       }
       node.classList.toggle('picked', sq === selected);
-      if (origin && sq === animate.to && !reducedMotion.matches) {
-        const finish = node.getBoundingClientRect();
-        const x = origin.left + origin.width / 2 - finish.left - finish.width / 2;
-        const y = origin.bottom - finish.bottom;
-        const lift = Math.min(20, finish.width * .29);
-        const duration = 225;
-        const contact = .82;
-        contactDelay = duration * contact / 1000;
-        node.animate([
-          { translate: x + 'px ' + y + 'px', zIndex: 12, offset: 0 },
-          { translate: x * .57 + 'px ' + (y * .57 - lift) + 'px', zIndex: 12, offset: .42 },
-          { translate: '0 0', zIndex: 12, offset: .84 },
-          { translate: '0 0', zIndex: 12, offset: 1 }
-        ], { duration, easing: 'ease-out' });
-        node.firstChild.animate([
-          { scale: '1' },
-          { scale: '1', offset: contact },
-          { scale: '1.035 .964', offset: .91 },
-          { scale: '1' }
-        ], { duration });
-      }
     }
+    if (added.length) placeFigures(added);
+    const moved = origin && figures.get(animate.to);
+    const contactDelay = moved && !reducedMotion.matches ? animateMove(moved, origin) : 0;
     shownHint = hint;
     paintHintArrow();
     return contactDelay;
+  }
+
+  function animateMove(node, origin) {
+    const finish = node.getBoundingClientRect();
+    const x = origin.left + origin.width / 2 - finish.left - finish.width / 2;
+    const y = origin.bottom - finish.bottom;
+    const lift = Math.min(20, finish.width * .29);
+    const duration = 225;
+    const contact = .82;
+    node.classList.add('in-flight');
+    const flight = node.animate([
+      { translate: x + 'px ' + y + 'px', offset: 0 },
+      { translate: x * .57 + 'px ' + (y * .57 - lift) + 'px', offset: .42 },
+      { translate: '0 0', offset: .84 },
+      { translate: '0 0', offset: 1 }
+    ], { duration, easing: 'ease-out' });
+    const land = () => node.classList.remove('in-flight');
+    flight.finished.then(land, land);
+    node.firstChild.animate([
+      { scale: '1' },
+      { scale: '1', offset: contact },
+      { scale: '1.035 .964', offset: .91 },
+      { scale: '1' }
+    ], { duration });
+    return duration * contact / 1000;
   }
 
   function squareAt(element) {

@@ -8,20 +8,20 @@
   <link rel="icon" href="assets/crest.svg" type="image/svg+xml">
   <link rel="preload" href="assets/cover-v2.png" as="image">
   <link rel="preload" href="assets/pieces.png" as="image">
-  <link rel="stylesheet" href="style.css?v=tavern">
-  <link rel="stylesheet" href="arena.css?v=tavern-board-light">
-  <script defer src="vendor/chess.js"></script>
+  <link rel="stylesheet" href="style.css?v=smooth-moves">
+  <link rel="stylesheet" href="arena.css?v=smooth-moves">
+  <script defer src="vendor/chess.js?v=bot-worker"></script>
   <script defer src="content.js"></script>
-  <script defer src="locales/en.js?v=friend-hints"></script>
-  <script defer src="locales/uk.js?v=friend-hints"></script>
-  <script defer src="bot.js"></script>
-  <script defer src="board.js?v=friend-match"></script>
+  <script defer src="locales/en.js?v=rowan-duel"></script>
+  <script defer src="locales/uk.js?v=rowan-duel"></script>
+  <script defer src="bot.js?v=bot-worker"></script>
+  <script defer src="board.js?v=smooth-moves"></script>
   <script defer src="prop-motion.js"></script>
-  <script defer src="scene-motion.js?v=tavern-table-light"></script>
+  <script defer src="scene-motion.js?v=tavern-rendering"></script>
   <script defer src="audio.js?v=tavern-bell"></script>
-  <script defer src="arena.js?v=tavern-motion"></script>
+  <script defer src="arena.js?v=rowan-duel"></script>
   <script defer src="history-window.js?v=72df752"></script>
-  <script defer src="game.js?v=friend-hints"></script>
+  <script defer src="game.js?v=smooth-moves"></script>
 </head>
 <body>
   <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
@@ -107,7 +107,7 @@
       <div id="painting"><div class="painting-table"></div></div>
       <canvas id="hall-motion"></canvas>
       <canvas id="guardian-motion"></canvas>
-      <canvas id="tavern-motion" hidden></canvas>
+      <div id="tavern-motion" hidden></div>
       <div id="tavern-table-light" hidden>
         <div class="table-firelight-dim"></div>
         <div class="table-firelight-glow"></div>

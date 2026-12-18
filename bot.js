@@ -2,7 +2,7 @@
 
 // chess.js 1.4.0 exposes a compact 0x88 board and make/unmake operations.
 // Keep this version-specific code on a disposable board, never the live game.
-window.findMove = (() => {
+function createMoveSearch(Chess) {
   const values = { p: 100, n: 320, b: 335, r: 500, q: 920, k: 0 };
   const mate = 100000;
   const nextFrame = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -39,7 +39,7 @@ window.findMove = (() => {
   }
 
   async function findMove(fen, level, signal) {
-    const game = new window.ChessLib.Chess(fen);
+    const game = new Chess(fen);
     const choices = game._moves().map(move => ({ move, score: priority(move) + Math.random() }));
     if (!choices.length) return null;
     const toPublic = ({ move }) => ({
@@ -79,11 +79,11 @@ window.findMove = (() => {
         const round = [];
         let best = -Infinity;
         for (const { move } of ranked) {
-          if (performance.now() - slice > 15) {
+          if (signal && performance.now() - slice > 15) {
             await nextFrame();
             slice = performance.now();
           }
-          if (signal.aborted) return null;
+          if (signal?.aborted) return null;
           game._makeMove(move);
           const score = -search(depth - 1, -Infinity, level === 2 ? -best : Infinity, 1);
           game._undoMove();
@@ -102,4 +102,48 @@ window.findMove = (() => {
     return toPublic(randomItem(pool));
   }
   return findMove;
+}
+
+window.findMove = (() => {
+  const { Chess, createChessLib } = window.ChessLib;
+  const localSearch = createMoveSearch(Chess);
+  let workerUrl;
+
+  return async (fen, level, signal) => {
+    if (signal.aborted) return null;
+    let worker;
+    let abort;
+    try {
+      // Include the loaded code so the worker also runs when index.html is opened offline.
+      workerUrl ??= URL.createObjectURL(new Blob([`
+        const search = (${createMoveSearch})((${createChessLib})().Chess);
+        self.onmessage = async ({ data: { fen, level } }) => {
+          try {
+            self.postMessage({ move: await search(fen, level) });
+          } catch (error) {
+            self.postMessage({ error: error.message });
+          }
+        };
+      `], { type: 'text/javascript' }));
+      worker = new Worker(workerUrl);
+      return await new Promise((resolve, reject) => {
+        abort = () => resolve(null);
+        signal.addEventListener('abort', abort, { once: true });
+        worker.onmessage = ({ data }) => {
+          if ('error' in data) reject(new Error(data.error));
+          else resolve(data.move);
+        };
+        worker.onerror = event => {
+          event.preventDefault();
+          reject(new Error(event.message));
+        };
+        worker.postMessage({ fen, level });
+      });
+    } catch {
+      return signal.aborted ? null : localSearch(fen, level, signal);
+    } finally {
+      if (abort) signal.removeEventListener('abort', abort);
+      worker?.terminate();
+    }
+  };
 })();

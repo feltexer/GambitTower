@@ -28,6 +28,11 @@
   height: var(--painting-height);
   pointer-events: none;
 }
+#tavern-motion > div {
+  position: absolute;
+  inset: 0;
+}
+#tavern-motion canvas { position: absolute }
 .live-props .candle-smoke, .live-props .skull-eye { display: none }
 .hall-effects { z-index: 0 }
 .hall-props { z-index: 2 }
@@ -207,7 +212,7 @@
 
 /* The tavern painting, its hit areas and the effects share one panorama. */
 #tavern-scene { position: absolute; inset: 0; pointer-events: none }
-#stage.friend-match {
+#stage.tavern-match {
   --room-width: 100%;
   --painting-height: min(50vw, 90dvh);
   --hall-panorama-top: max(-1.6dvh, calc(max(172px, 29dvh) - var(--painting-height) * .39));
@@ -216,13 +221,13 @@
   grid-template: auto auto 1fr / minmax(0, 1fr);
   background: radial-gradient(ellipse at 50% 49%, #301c11, #0e0907 76%);
 }
-.friend-match header {
+.tavern-match header {
   position: relative;
   inset: auto;
   grid-row: 1;
   margin-inline: var(--side);
 }
-.friend-match #speech {
+.tavern-match #speech {
   position: relative;
   inset: auto;
   grid-row: 2;
@@ -235,15 +240,15 @@
   overflow-wrap: anywhere;
   font-size: clamp(14px, 2.2dvh, 23px);
 }
-.friend-match #speech::before { display: none }
-#stage.friend-match #painting {
+.tavern-match #speech::before { display: none }
+#stage.tavern-match #painting {
   --table-top: calc(var(--hall-panorama-top) + var(--painting-height) * .66);
   --table-scale: calc(100% / .34);
   --table-fade: 42%;
   background-image: url(assets/tavern.png);
 }
-.friend-match .room::after { content: none }
-.friend-match #dust { display: none }
+.tavern-match .room::after { content: none }
+.tavern-match #dust { display: none }
 #tavern-table-light {
   position: absolute;
   top: var(--tavern-table-edge);
@@ -272,10 +277,10 @@
     radial-gradient(ellipse 29% 42% at 45% 15%, #bb814cd9, #ad613254 63%, transparent),
     radial-gradient(ellipse 49% 58% at 37% 39%, #a962378c, transparent);
 }
-/* Keep the flat board on its own compositing layer during room animations. */
-.friend-match #board.flat { will-change: transform }
+/* Keep the board on its own compositing layer during room animations and turns. */
+.tavern-match #board { will-change: transform, opacity }
 
-.friend-match #surface::after {
+.tavern-match #surface::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -364,12 +369,12 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
   .tavern-preview { width: 100%; margin: 0 }
 }
 @media (aspect-ratio > 7/5) and (width > 720px) {
-  .friend-match #board {
+  .tavern-match #board {
     max-height: calc(90.4% - var(--tavern-table-edge) - 6px);
   }
 }
 @media (max-aspect-ratio: 7/5), (max-width: 720px) {
-  #stage.friend-match {
+  #stage.tavern-match {
     --room-width: 106vw;
     --painting-height: calc(var(--room-width) / 2);
     --hall-panorama-top: 0px;
@@ -384,12 +389,12 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
       minmax(var(--tavern-speech-height), auto) minmax(min-content, 1fr) auto auto
       / minmax(0, 1fr) auto;
   }
-  .friend-match :is(header, #speech, #board, .turn) { grid-column: 1 / -1 }
-  .friend-match :is(.room, #tavern-scene) {
+  .tavern-match :is(header, #speech, #board, .turn) { grid-column: 1 / -1 }
+  .tavern-match :is(.room, #tavern-scene) {
     grid-column: 1 / -1;
     grid-row: 2 / -1;
   }
-  .friend-match #speech {
+  .tavern-match #speech {
     grid-row: 3;
     justify-self: center;
     width: min(calc(100% - 2 * var(--side)), 480px);
@@ -399,14 +404,14 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
     text-align: center;
     background: linear-gradient(115deg, #241713f5, #1d110def);
   }
-  .friend-match #speech .speaker { justify-content: center }
-  .friend-match #speech-close:not([hidden]) + .speaker { padding-inline: 1.55em }
-  .friend-match :is(#board, .turn, #player-card, #actions) {
+  .tavern-match #speech .speaker { justify-content: center }
+  .tavern-match #speech-close:not([hidden]) + .speaker { padding-inline: 1.55em }
+  .tavern-match :is(#board, .turn, #player-card, #actions) {
     position: relative;
     inset: auto;
     transform: none;
   }
-  .friend-match #board {
+  .tavern-match #board {
     grid-row: 4;
     align-self: center;
     justify-self: center;
@@ -414,8 +419,8 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
     height: calc(var(--tavern-board-width) * .85);
     margin-block: 20px 10px;
   }
-  .friend-match #board.flat { height: var(--tavern-board-width) }
-  .friend-match .turn {
+  .tavern-match #board.flat { height: var(--tavern-board-width) }
+  .tavern-match .turn {
     grid-row: 5;
     justify-self: center;
     height: auto;
@@ -424,15 +429,15 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
     text-align: center;
     white-space: normal;
   }
-  .friend-match :is(#player-card, #actions) {
+  .tavern-match :is(#player-card, #actions) {
     grid-row: 6;
     align-self: center;
     width: auto;
     height: auto;
     margin-bottom: 10px;
   }
-  .friend-match #player-card { grid-column: 1; margin-inline: var(--side) 6px }
-  .friend-match #actions {
+  .tavern-match #player-card { grid-column: 1; margin-inline: var(--side) 6px }
+  .tavern-match #actions {
     grid-column: 2;
     max-width: min(64vw, 410px);
     margin-inline-end: var(--side);
@@ -440,7 +445,7 @@ dialog.friend-intro { width: min(34rem, 740px, max(340px, 112dvh)) }
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-  .friend-match #actions > button { width: auto }
+  .tavern-match #actions > button { width: auto }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-mug] .cider-fx::before, [data-bell] .bell-fx i:first-child { opacity: .65 }

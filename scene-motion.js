@@ -278,11 +278,24 @@
     };
   };
 
-  window.createTavernMotion = function createTavernMotion(canvas) {
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return { show() {}, react() {} };
+  window.createTavernMotion = function createTavernMotion(root) {
+    const patches = document.createElement('div');
+    root.append(patches);
     const tableLight = document.getElementById('tavern-table-light');
     const [tableDim, tableGlow] = tableLight.children;
+
+    // Let the browser paint the small moving patches without copying them onto the panorama canvas.
+    function addPatch(left, top, width, height, parent = patches) {
+      const patch = document.createElement('canvas');
+      patch.width = width;
+      patch.height = height;
+      patch.style.left = (100 * left / 1774) + '%';
+      patch.style.top = (100 * top / 887) + '%';
+      patch.style.width = (100 * width / 1774) + '%';
+      patch.style.height = (100 * height / 887) + '%';
+      parent.append(patch);
+      return patch.getContext('2d');
+    }
 
     const flowMargin = 18;
     const hearthX = 134, hearthY = 225;
@@ -302,6 +315,8 @@
     const spill = document.createElement('canvas');
     spill.width = 390;
     spill.height = 340;
+    const lightInk = addPatch(0, 0, spill.width * 2, spill.height * 2, root);
+    if (!lightInk) return { show() {}, react() {} };
     const spillInk = spill.getContext('2d');
     spillInk.scale(.5, .5);
     glow(spillInk, 216, 347, 274, 211, '#ff873b', .42);
@@ -315,34 +330,59 @@
       'Q457 266 453 280 C431 290 418 302 427 316' +
       'Q436 327 453 334 Q474 343 463 358 Q453 368 434 370 L405 369Z'
     );
-    // Keep the steam's blurred strokes on a small surface.
+    // Soften the plume once. Each wisp can then bend and rise using the same image.
     const steamX = 365, steamY = 214;
-    const steam = document.createElement('canvas');
-    steam.width = 139;
-    steam.height = 179;
-    const steamInk = steam.getContext('2d');
+    const steamInk = addPatch(steamX, steamY, 139, 179);
     steamInk.translate(-steamX, -steamY);
+    const wisp = document.createElement('canvas');
+    const wispPadding = 12, wispLength = 100;
+    wisp.width = 74;
+    wisp.height = wispLength + 2 * wispPadding;
+    const wispInk = wisp.getContext('2d');
+    const wispTop = wispPadding, wispBottom = wispTop + wispLength;
+    const mist = wispInk.createLinearGradient(0, wispBottom, 0, wispTop);
+    mist.addColorStop(0, '#fce4c200');
+    mist.addColorStop(.31, '#fce4c2b0');
+    mist.addColorStop(.74, '#eedad064');
+    mist.addColorStop(1, '#eedad000');
+    wispInk.lineCap = 'round';
+    wispInk.strokeStyle = mist;
+    wispInk.moveTo(37, wispBottom);
+    wispInk.bezierCurveTo(55, wispBottom - 10, 18, wispTop + 15, 37, wispTop);
+    wispInk.lineWidth = 14;
+    wispInk.filter = 'blur(3px)';
+    wispInk.stroke();
+    wispInk.globalAlpha = .65;
+    wispInk.lineWidth = 5;
+    wispInk.filter = 'blur(1px)';
+    wispInk.stroke();
 
     const shouldersY = 251;
     const shoulders = flowingPatch(604, shouldersY, 574, 146, 6,
       'M628 339 Q659 291 707 274 Q731 265 750 280 L781 309' +
       'Q769 338 750 367 Q705 341 650 357Z' +
       'M1024 271 Q1066 264 1108 295 Q1140 319 1154 343' +
-      'Q1129 341 1097 357 L1045 372 Q1032 330 1024 271Z', 5
+      'Q1129 341 1097 357 L1045 372 Q1032 330 1024 271Z', 18
     );
     // Eye corners and the vertical Bézier controls of the open and closed upper lids.
     const eyes = [
       { x: 838.8, y: 170.8, right: 874.5, end: 160.8, upper: [152.2, 154.6], closed: [171.4, 168.1] },
       { x: 898.4, y: 153.6, right: 926.4, end: 144.6, upper: [139.6, 139.5], closed: [154.2, 150.5] }
     ];
+    const blinkX = 830, blinkY = 140;
+    const blinkInk = addPatch(blinkX, blinkY, 110, 42);
+    blinkInk.translate(-blinkX, -blinkY);
+    const bellWidth = 87, bellHeight = 67;
+    const bellInk = addPatch(1322, 342, bellWidth, bellHeight);
     const bell = new Image();
     const frames = sceneFrames(paint, .03);
     let image, start, eyelids;
+    let blinking = false, displayedBellFrame = -1;
     let blinkAt = 2.3;
     let rangAt = -Infinity, stirredAt = -Infinity;
 
     function show(visible) {
-      canvas.hidden = !visible;
+      root.hidden = !visible;
       tableLight.hidden = !visible;
       frames.setVisible(visible);
       if (!visible) {
@@ -358,12 +398,11 @@
       bell.src = 'assets/tavern-bell.png';
     }
 
-    function flowingPatch(left, top, width, height, feather, outline, strip = 3) {
-      const layer = document.createElement('canvas');
+    function flowingPatch(left, top, width, height, feather, outline, strip = 9) {
+      const ink = addPatch(left, top, width, height);
       const stencil = document.createElement('canvas');
-      layer.width = stencil.width = width;
-      layer.height = stencil.height = height;
-      const ink = layer.getContext('2d');
+      stencil.width = width;
+      stencil.height = height;
       const mask = stencil.getContext('2d');
       mask.translate(-left, -top);
       mask.filter = 'blur(' + feather + 'px)';
@@ -386,7 +425,6 @@
         ink.globalCompositeOperation = 'destination-in';
         ink.drawImage(stencil, 0, 0);
         ink.globalCompositeOperation = 'source-over';
-        ctx.drawImage(layer, left, top);
       };
     }
 
@@ -409,13 +447,13 @@
         glow(hearthInk, x, y, width, height, '#de9a4c', .07 + pulse ** 1.45 * .88);
       }
       glow(hearthInk, 220, 334, 76, 96, '#c67c35', .04 + light * .33);
-      ctx.drawImage(hearth, hearthX, hearthY);
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = .15 + light * .83;
-      ctx.drawImage(spill, 0, 0, spill.width * 2, spill.height * 2);
-      ctx.restore();
+      lightInk.clearRect(0, 0, lightInk.canvas.width, lightInk.canvas.height);
+      lightInk.drawImage(hearth, hearthX, hearthY);
+      lightInk.save();
+      lightInk.globalCompositeOperation = 'screen';
+      lightInk.globalAlpha = .15 + light * .83;
+      lightInk.drawImage(spill, 0, 0, lightInk.canvas.width, lightInk.canvas.height);
+      lightInk.restore();
 
       // Relight the visible wood, including the stretched foreground under the board.
       const flutter = .06 * Math.sin(time * 8.9) + .035 * Math.sin(time * 13.7 + .9);
@@ -432,36 +470,23 @@
         const lift = 9 * Math.sin(time * 2.2 + row * .048);
         return [rise * (drift + stirred * 12), row + rise * (lift + stirred * 9)];
       });
-      steamInk.clearRect(steamX, steamY, steam.width, steam.height);
-      steamInk.save();
-      steamInk.lineCap = 'round';
+      steamInk.clearRect(steamX, steamY, steamInk.canvas.width, steamInk.canvas.height);
       for (let i = 0; i < 3; i++) {
         const cycle = (time / (2.8 + i * .37) + i / 3) % 1;
         const top = 359 - cycle * 112 - stirred * 20;
         const bottom = 369 - cycle * 58;
         const x = 431 + (i - 1) * 7;
         const drift = Math.sin(time * 1.66 + i * 1.8) * (8 + 7 * cycle);
-        const alpha = Math.sin(Math.PI * cycle) ** 2 * (.15 + stirred * .16);
-        const mist = steamInk.createLinearGradient(0, bottom, 0, top);
-        mist.addColorStop(0, '#fce4c200');
-        mist.addColorStop(.31, '#fce4c2b0');
-        mist.addColorStop(.74, '#eedad064');
-        mist.addColorStop(1, '#eedad000');
-        steamInk.beginPath();
-        steamInk.moveTo(x, bottom);
-        steamInk.bezierCurveTo(x + 18 + drift, bottom - 10, x - 19 + drift, top + 15, x + drift * 1.6, top);
-        steamInk.strokeStyle = mist;
-        steamInk.globalAlpha = alpha;
-        steamInk.lineWidth = 10 + cycle * 8;
-        steamInk.filter = 'blur(3px)';
-        steamInk.stroke();
-        steamInk.globalAlpha = alpha * .65;
-        steamInk.lineWidth = 3 + cycle * 4;
-        steamInk.filter = 'blur(1px)';
-        steamInk.stroke();
+        const height = bottom - top;
+        const scale = height / wispLength;
+        const width = wisp.width * (.78 + cycle * .42);
+        steamInk.save();
+        steamInk.translate(x, bottom);
+        steamInk.transform(1, 0, -drift * 1.6 / height, 1, 0, 0);
+        steamInk.globalAlpha = Math.sin(Math.PI * cycle) ** 2 * (.15 + stirred * .16);
+        steamInk.drawImage(wisp, -width / 2, -wispBottom * scale, width, wisp.height * scale);
+        steamInk.restore();
       }
-      steamInk.restore();
-      ctx.drawImage(steam, steamX, steamY);
     }
 
     function makeEyelid(eye) {
@@ -521,10 +546,14 @@
       const sway = Math.sin(time * .92);
       if (time > blinkAt + .235) blinkAt = time + 2.5 + Math.random() * 3.5;
       const blinkAge = time - blinkAt;
-      eyelids ??= eyes.map(makeEyelid);
-      for (const [index, lid] of eyelids.entries()) {
-        const amount = blinkAmount(blinkAge - index * .008);
-        if (amount > 0) lid(ctx, amount);
+      if (blinking) blinkInk.clearRect(blinkX, blinkY, blinkInk.canvas.width, blinkInk.canvas.height);
+      blinking = blinkAge > 0 && blinkAge < .233;
+      if (blinking) {
+        eyelids ??= eyes.map(makeEyelid);
+        for (const [index, lid] of eyelids.entries()) {
+          const amount = blinkAmount(blinkAge - index * .008);
+          if (amount > 0) lid(blinkInk, amount);
+        }
       }
 
       // Move the folds within the shirt and keep the rim-lit silhouette registered.
@@ -535,13 +564,21 @@
       });
     }
 
+    function drawBell(stamp) {
+      // The atlas contains only the moving hoop and the strip of wall it reveals.
+      const frame = Math.floor((stamp - rangAt) * 30);
+      const visibleFrame = frame > 0 && frame < 24 && bell.complete && bell.naturalWidth ? frame : -1;
+      if (visibleFrame === displayedBellFrame) return;
+      displayedBellFrame = visibleFrame;
+      bellInk.clearRect(0, 0, bellWidth, bellHeight);
+      if (visibleFrame < 0) return;
+      bellInk.drawImage(bell, (frame % 6) * bellWidth, Math.floor(frame / 6) * bellHeight,
+        bellWidth, bellHeight, 0, 0, bellWidth, bellHeight);
+    }
+
     function paint(stamp, still) {
       if (!image?.complete || !image.naturalWidth) return false;
-      if (canvas.width !== image.naturalWidth || canvas.height !== image.naturalHeight) {
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-      }
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      patches.hidden = still;
       if (still) {
         drawHearth(.22);
         return false;
@@ -552,11 +589,7 @@
       drawKeeper(time);
       drawSteam(time, Math.max(0, stamp - stirredAt));
       drawHearth(time);
-      // The atlas contains only the moving hoop and the strip of wall it reveals.
-      const bellFrame = Math.floor((stamp - rangAt) * 30);
-      if (bellFrame > 0 && bellFrame < 24 && bell.complete && bell.naturalWidth) {
-        ctx.drawImage(bell, (bellFrame % 6) * 87, Math.floor(bellFrame / 6) * 67, 87, 67, 1322, 342, 87, 67);
-      }
+      drawBell(stamp);
       return true;
     }
 

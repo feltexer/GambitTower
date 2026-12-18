@@ -129,6 +129,7 @@ window.createTavern = function createTavern({ audio, translate, onRing }) {
   const replies = ['tavernBellReply', 'tavernBellStory', 'tavernBellToast'];
   const timers = new Map();
   let reply = 0;
+  let welcome = null;
   let line;
 
   function bind(prop, cue, lifetime, react) {
@@ -158,12 +159,12 @@ window.createTavern = function createTavern({ audio, translate, onRing }) {
     feedback.textContent = root.hasAttribute('data-mug') ? translate('tavernMugSwirl') : '';
   }
 
-  function show(visible) {
-    if (root.hidden === !visible) return;
+  function show(greeting) {
+    if (welcome === greeting) return;
+    welcome = line = greeting;
+    const visible = Boolean(greeting);
     root.hidden = !visible;
     motion.show(visible);
-    line = visible ? 'tavernWelcome' : null;
-    if (visible) return;
     reply = 0;
     for (const [prop, timer] of timers) {
       clearTimeout(timer);

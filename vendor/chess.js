@@ -1,4 +1,4 @@
-window.ChessLib = (() => {
+window.ChessLib = (function createChessLib() {
 const exports = {};
 'use strict';
 
@@ -3385,5 +3385,6 @@ exports.validateFen = validateFen;
 exports.xoroshiro128 = xoroshiro128;
 
 
+exports.createChessLib = createChessLib;
 return exports;
 })();
