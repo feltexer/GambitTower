@@ -1039,7 +1039,7 @@
       const line = pick === 'rowan' ? t('rowanWelcome') : locale.rivals[pick].intro[difficulty];
       $('sample').textContent = t('quote', { line });
     }
-    for (const [opponent, painting] of [...rivals.entries(), ['rowan', 'tavern']]) {
+    for (const [opponent, painting] of [['rowan', 'tavern'], ...rivals.entries()]) {
       const option = action(duelName(opponent), () => { pick = opponent; refresh(); }, 'choice', $('enemies'));
       option.dataset.enemy = opponent;
       const art = document.createElement('i');

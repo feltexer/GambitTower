@@ -748,10 +748,8 @@ dialog[open] { animation: reveal .19s ease-out }
   margin-bottom: .45em;
 }
 #enemies [data-enemy=rowan] i {
-  background-color: #140d0a;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
+  background-position: 49% 6%;
+  background-size: auto 250%;
 }
 #sample { margin: 1em auto 0; min-height: 2.6em }
 #modal #sample { margin-bottom: 0 }
