@@ -277,8 +277,8 @@
     radial-gradient(ellipse 29% 42% at 45% 15%, #bb814cd9, #ad613254 63%, transparent),
     radial-gradient(ellipse 49% 58% at 37% 39%, #a962378c, transparent);
 }
-/* Keep the flat board on its own compositing layer during room animations. */
-.tavern-match #board.flat { will-change: transform }
+/* Keep the board on its own compositing layer during room animations and turns. */
+.tavern-match #board { will-change: transform, opacity }
 
 .tavern-match #surface::after {
   content: "";

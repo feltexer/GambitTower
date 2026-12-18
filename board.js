@@ -126,7 +126,7 @@ window.createBoard = function createBoard(onSquare) {
       node.style.left = (cell.left + cell.width / 2 - area.left) + 'px';
       node.style.top = (cell.top + cell.height * base - area.top) + 'px';
       node.style.width = size + 'px';
-      node.style.zIndex = 9 - row;
+      node.style.setProperty('--depth', 9 - row);
     }
   }
 
@@ -299,12 +299,15 @@ window.createBoard = function createBoard(onSquare) {
     const lift = Math.min(20, finish.width * .29);
     const duration = 225;
     const contact = .82;
-    node.animate([
-      { translate: x + 'px ' + y + 'px', zIndex: 12, offset: 0 },
-      { translate: x * .57 + 'px ' + (y * .57 - lift) + 'px', zIndex: 12, offset: .42 },
-      { translate: '0 0', zIndex: 12, offset: .84 },
-      { translate: '0 0', zIndex: 12, offset: 1 }
+    node.classList.add('in-flight');
+    const flight = node.animate([
+      { translate: x + 'px ' + y + 'px', offset: 0 },
+      { translate: x * .57 + 'px ' + (y * .57 - lift) + 'px', offset: .42 },
+      { translate: '0 0', offset: .84 },
+      { translate: '0 0', offset: 1 }
     ], { duration, easing: 'ease-out' });
+    const land = () => node.classList.remove('in-flight');
+    flight.finished.then(land, land);
     node.firstChild.animate([
       { scale: '1' },
       { scale: '1', offset: contact },

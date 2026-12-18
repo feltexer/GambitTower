@@ -505,7 +505,8 @@ header button { pointer-events: auto }
 .sw { bottom: 0; left: 0; transform: scaleY(-1) }
 .se { bottom: 0; right: 0; transform: scale(-1) }
 #figures, .figure, .sprite { pointer-events: none }
-.figure { position: absolute; transform: translate(-50%, -100%) }
+.figure { position: absolute; transform: translate(-50%, -100%); z-index: var(--depth) }
+.figure.in-flight { z-index: 12 }
 .figure::before {
   content: "";
   position: absolute;

@@ -714,7 +714,7 @@
     const request = new AbortController();
     pending = request;
     thinkingHint = forHint;
-    render();
+    if (forHint || !rowanMatch()) render();
     let move;
     try {
       const delay = new Promise(resolve => setTimeout(resolve, forHint ? 180 : 740));
